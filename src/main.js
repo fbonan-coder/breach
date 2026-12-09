@@ -873,6 +873,98 @@ function desktopMove(dt) {
   moveHead((-Math.sin(y) * f + Math.cos(y) * s) * sp, (-Math.cos(y) * f - Math.sin(y) * s) * sp);
 }
 
+// ---------------------------------------------------------------- aide des manettes (VR)
+// Un petit schéma flotte au-dessus de chaque manette et rappelle l'action de chaque bouton.
+let helpVisible = true, lastHelpKey = '';
+function makeHelpPanel() {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 380;
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.077), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false }));
+  m.renderOrder = 11;
+  m.position.set(0, 0.075, 0.03);   // juste au-dessus de la main
+  m.rotation.x = -0.75;             // incliné vers les yeux
+  m.userData = { c, tex };
+  return m;
+}
+const helpPanels = { left: makeHelpPanel(), right: makeHelpPanel() };
+function helpLabels() {
+  const run = state === 'running';
+  const trig = state === 'ready' ? 'démarrer' : run ? 'tirer' : '—';
+  const xLbl = run ? 'valider l’agent' : state === 'ended' && endInfo && endInfo.kind === 'win' ? 'rediffusion' : state.startsWith('replay') ? 'relancer' : '—';
+  const yLbl = state === 'replay' || state === 'replayEnd' ? 'retour au jeu' : state === 'intro' ? '—' : 'refaire l’agent';
+  return {
+    left: {
+      title: 'MAIN GAUCHE',
+      rows: [
+        ['Stick', 'se déplacer'],
+        ['Gâchette', run ? `flash : serrer, lancer (${flashes})` : '—'],
+        ['X', xLbl],
+        ['Y', yLbl],
+        ['Grip + Y', 'tout effacer'],
+        ['Clic stick', 'masquer l’aide'],
+      ],
+    },
+    right: {
+      title: 'MAIN DROITE',
+      rows: [
+        ['Gâchette', trig],
+        ['Grip', run ? `recharger (${reloadT > 0 ? '…' : ammo + '/' + MAG})` : '—'],
+        ['A', run ? (liveHolding ? 'GO ▶ (en attente)' : 'GO : relancer les fantômes') : '—'],
+        ['B', run ? (liveHolding ? 'en attente…' : 'attendre ici') : '—'],
+        ['Stick', 'tourner'],
+      ],
+    },
+  };
+}
+function drawControllerIcon(g, hand, x, y) {
+  // schéma de manette Quest : anneau, face, stick et deux boutons
+  g.strokeStyle = '#22d3ee'; g.lineWidth = 4;
+  g.beginPath(); g.ellipse(x, y, 62, 70, 0, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(34,211,238,0.12)'; g.fill();
+  const left = hand === 'left';
+  const stick = [x + (left ? -20 : 20), y - 18];
+  const b1 = [x + (left ? 22 : -22), y + 22], b2 = [x + (left ? 30 : -30), y - 8];
+  g.beginPath(); g.arc(stick[0], stick[1], 18, 0, 7); g.stroke();
+  g.fillStyle = '#22d3ee';
+  g.font = 'bold 22px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [p, l] of [[b1, left ? 'X' : 'A'], [b2, left ? 'Y' : 'B']]) {
+    g.beginPath(); g.arc(p[0], p[1], 14, 0, 7); g.stroke();
+    g.fillText(l, p[0], p[1] + 1);
+  }
+  g.font = '16px system-ui'; g.fillText('gâchette ▲', x, y - 88);
+  g.textAlign = 'left';
+}
+function drawHelp(hand, data) {
+  const { c, tex } = helpPanels[hand].userData;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(2,8,18,0.82)';
+  g.beginPath(); g.roundRect(0, 0, c.width, c.height, 26); g.fill();
+  g.strokeStyle = 'rgba(34,211,238,0.5)'; g.lineWidth = 3; g.stroke();
+  drawControllerIcon(g, hand, 100, 210);
+  g.fillStyle = '#ffffff'; g.font = 'bold 26px system-ui'; g.textBaseline = 'alphabetic';
+  g.fillText(data.title, 190, 46);
+  data.rows.forEach(([k, v], i) => {
+    const y = 96 + i * 48;
+    g.fillStyle = '#22d3ee'; g.font = 'bold 25px system-ui';
+    g.fillText(k, 190, y, 140);
+    g.fillStyle = v === '—' ? '#4b6475' : '#d8f6ff'; g.font = '25px system-ui';
+    g.fillText(v, 335, y, 290);
+  });
+  tex.needsUpdate = true;
+}
+function updateHelp() {
+  helpPanels.left.visible = helpPanels.right.visible = helpVisible && renderer.xr.isPresenting;
+  if (!helpPanels.left.visible) return;
+  const d = helpLabels();
+  const key = JSON.stringify(d);
+  if (key === lastHelpKey) return;
+  lastHelpKey = key;
+  drawHelp('left', d.left);
+  drawHelp('right', d.right);
+}
+
 // ---------------------------------------------------------------- entrées VR
 const controllers = [0, 1].map((i) => {
   const c = renderer.xr.getController(i);
@@ -888,6 +980,7 @@ const controllers = [0, 1].map((i) => {
       playerGun.rotation.set(0, 0, 0);
       laser.visible = true;
     } else c.add(heldFlash);
+    c.add(helpPanels[e.data.handedness === 'right' ? 'right' : 'left']);
   });
   c.addEventListener('disconnected', () => { c.userData.src = null; });
   return c;
@@ -939,6 +1032,7 @@ function pollXR(dt) {
       }
       if (edge(4)) act('validate');
       if (edge(5)) act(pressed(1) ? 'resetAll' : 'redo');
+      if (edge(3)) helpVisible = !helpVisible;
       const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
       if (canMove() && Math.hypot(x, y) > 0.15) {
         camera.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
@@ -1081,6 +1175,7 @@ renderer.setAnimationLoop(() => {
   vrHud.visible = renderer.xr.isPresenting && state !== 'intro';
   playerGun.visible = state !== 'replay' && state !== 'replayEnd';
   updateHud();
+  updateHelp();
   drawMap();
   renderer.render(scene, camera);
 });
@@ -1090,5 +1185,6 @@ window.__breach = {
   act, recordings, enemies, killLog, hostage, rig, camera, doors,
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return ammo; }, get endInfo() { return endInfo; }, setCurrent(i) { current = i; }, setReact(v) { reactBase = v; },
+  help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
