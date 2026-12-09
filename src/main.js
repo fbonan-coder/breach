@@ -6,7 +6,7 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 // ---------------------------------------------------------------- constantes
 const DT = 1 / 60;                 // pas de simulation fixe (déterminisme des fantômes)
 const MAX_TICKS = 60 * 150;
-const EXEC_DELAY = 5.0;            // secondes entre l'alerte du garde et l'exécution de l'otage
+const EXEC_DELAY = 8.0;            // secondes entre l'alerte du garde et l'exécution de l'otage
 const REACT = 0.8;                 // temps de réaction d'un ennemi qui vous voit
 const ENEMY_COOLDOWN = 0.9;
 const VIEW_DIST = 20;
@@ -44,9 +44,9 @@ const DOOR_DEFS = [
   { x: 8, z: 0, along: 'z', swing: -Math.PI / 2, out: [1, 0] },
 ];
 const ENEMY_DEFS = [
-  { x: -6.2, z: 3.2, face: [-5, -6], guard: true },
+  { x: -6.2, z: 3.2, face: [-7, 4.6], guard: true },   // le garde surveille l'otage, pas la porte
   { x: -3.5, z: -3.8, face: [-2, 1.5] },
-  { x: -3.0, z: 4.6, face: [-5, -6] },
+  { x: -3.0, z: 4.6, face: [-2, 1.5] },
   { x: 2.3, z: -4.8, face: [0.5, 6] },
   { path: [[1.2, 4.4], [1.2, -3.8]], speed: 1.1 },
   { x: -1.3, z: -0.8, face: [0.5, 6] },
