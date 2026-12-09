@@ -10,9 +10,9 @@ Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : vous libér
 
 Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR). Il doit être servi en **HTTPS** pour que « ENTER VR » apparaisse dans le navigateur du Quest — par exemple via GitHub Pages (Settings → Pages → branche `main`, dossier `/docs`).
 
-**Quest** : stick gauche se déplacer · stick droit tourner · gâchette droite tirer · grip droit recharger · gâchette gauche maintenue puis relâchée : flash · B attendre · A GO · X valider l'agent · Y refaire · grip gauche + Y tout effacer · clic stick gauche : afficher/masquer l'aide des manettes.
+**Quest** : stick gauche se déplacer · stick droit tourner · gâchette droite tirer (rechargement automatique à vide, grip droit pour recharger avant) · gâchette gauche maintenue puis relâchée : flash · A en position / GO · X agent suivant · Y recommencer (maintenu 1,5 s : tout effacer) · clic stick gauche : afficher/masquer l'aide des manettes.
 
-**Ordinateur** : ZQSD/WASD + souris · clic tirer · E recharger · F flash · C s'accroupir · H attendre · G GO · N valider · R refaire · Retour arrière tout effacer.
+**Ordinateur** : ZQSD/WASD + souris · clic tirer · E recharger · F flash · C s'accroupir · G en position / GO · N agent suivant · R recommencer · Retour arrière tout effacer.
 
 ## Développer
 

@@ -772,9 +772,10 @@ function haptic(hand, strength, ms) {
 }
 function tryShoot() {
   if (liveHolding || !liveActor || !liveActor.alive) return;
-  if (reloadT > 0 || ammo <= 0) { sfx.empty(); return; }
+  if (reloadT > 0 || ammo <= 0) { sfx.empty(); tryReload(); return; }
   ammo--;
   shotQueued = true;
+  if (ammo === 0) setTimeout(tryReload, 150);   // rechargement automatique à vide
   recoil = 1;
   haptic('right', 0.8, 60);
 }
@@ -801,6 +802,7 @@ function act(action) {
     case 'running':
       if (action === 'primary') tryShoot();
       else if (action === 'reload') tryReload();
+      else if (action === 'goHold') act(liveHolding ? 'go' : 'hold');
       else if (action === 'hold' && !liveHolding) { liveHolding = true; liveRec.frames.push({ hold: goCount + 1 }); sfx.hold(); }
       else if (action === 'go') { goCount++; liveRec.goTicks.push(tick + 1); liveHolding = false; sfx.go(); }
       else if (action === 'validate') validateAgent();
@@ -823,7 +825,7 @@ const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.repeat) return;
-  const map = { KeyG: 'go', KeyH: 'hold', KeyN: 'validate', KeyR: 'redo', Space: 'primary', Backspace: 'resetAll', KeyE: 'reload' };
+  const map = { KeyG: 'goHold', KeyH: 'goHold', KeyN: 'validate', KeyR: 'redo', Space: 'primary', Backspace: 'resetAll', KeyE: 'reload' };
   if (map[e.code]) { e.preventDefault(); act(map[e.code]); }
   if (e.code === 'KeyF') {
     const o = camera.getWorldPosition(new V3());
@@ -891,8 +893,8 @@ const helpPanels = { left: makeHelpPanel(), right: makeHelpPanel() };
 function helpLabels() {
   const run = state === 'running';
   const trig = state === 'ready' ? 'démarrer' : run ? 'tirer' : '—';
-  const xLbl = run ? 'valider l’agent' : state === 'ended' && endInfo && endInfo.kind === 'win' ? 'rediffusion' : state.startsWith('replay') ? 'relancer' : '—';
-  const yLbl = state === 'replay' || state === 'replayEnd' ? 'retour au jeu' : state === 'intro' ? '—' : 'refaire l’agent';
+  const xLbl = run ? (current < 2 ? 'agent suivant' : 'terminer')  : state === 'ended' && endInfo && endInfo.kind === 'win' ? 'rediffusion' : state.startsWith('replay') ? 'relancer' : '—';
+  const yLbl = state === 'replay' || state === 'replayEnd' ? 'retour au jeu' : state === 'intro' ? '—' : 'recommencer';
   return {
     left: {
       title: 'MAIN GAUCHE',
@@ -901,7 +903,7 @@ function helpLabels() {
         ['Gâchette', run ? `flash : serrer, lancer (${flashes})` : '—'],
         ['X', xLbl],
         ['Y', yLbl],
-        ['Grip + Y', 'tout effacer'],
+        ['Y maintenu', 'tout effacer'],
         ['Clic stick', 'masquer l’aide'],
       ],
     },
@@ -909,9 +911,8 @@ function helpLabels() {
       title: 'MAIN DROITE',
       rows: [
         ['Gâchette', trig],
-        ['Grip', run ? `recharger (${reloadT > 0 ? '…' : ammo + '/' + MAG})` : '—'],
-        ['A', run ? (liveHolding ? 'GO ▶ (en attente)' : 'GO : relancer les fantômes') : '—'],
-        ['B', run ? (liveHolding ? 'en attente…' : 'attendre ici') : '—'],
+        ['A', run ? (liveHolding ? 'GO ! (tout le monde part)' : 'en position (attendre)') : '—'],
+        ['Munitions', run ? (reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG} (auto à vide)`) : '—'],
         ['Stick', 'tourner'],
       ],
     },
@@ -1006,8 +1007,7 @@ function pollXR(dt) {
     if (c.userData.hand === 'right') {
       if (edge(0)) act('primary');
       if (edge(1)) act('reload');
-      if (edge(4)) act('go');
-      if (edge(5)) act('hold');
+      if (edge(4)) act('goHold');
       const ax = gp.axes[2] || 0;
       if (Math.abs(ax) > 0.7 && snapReady) {
         snapReady = false;
@@ -1031,7 +1031,9 @@ function pollXR(dt) {
         queueThrow(p, vel);
       }
       if (edge(4)) act('validate');
-      if (edge(5)) act(pressed(1) ? 'resetAll' : 'redo');
+      if (edge(5)) { c.userData.yDown = now; c.userData.yLong = false; }
+      if (pressed(5) && !c.userData.yLong && now - c.userData.yDown > 1500) { c.userData.yLong = true; act('resetAll'); haptic('left', 1, 200); }
+      if (released(5) && !c.userData.yLong) act('redo');
       if (edge(3)) helpVisible = !helpVisible;
       const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
       if (canMove() && Math.hypot(x, y) > 0.15) {
@@ -1060,8 +1062,8 @@ function hudLines() {
   const vr = renderer.xr.isPresenting;
   const ag = AGENTS[current];
   const k = vr
-    ? { shoot: 'Gâchette D', rl: 'Grip D', fl: 'Gâchette G (lancer)', go: 'A', hold: 'B', val: 'X', redo: 'Y', all: 'Grip G + Y', start: 'Gâchette D' }
-    : { shoot: 'Clic', rl: 'E', fl: 'F', go: 'G', hold: 'H', val: 'N', redo: 'R', all: 'Retour arrière', start: 'Clic / Espace' };
+    ? { shoot: 'Gâchette D', fl: 'Gâchette G', go: 'A', val: 'X', redo: 'Y', all: 'Y maintenu', start: 'Gâchette D' }
+    : { shoot: 'Clic', fl: 'F', go: 'G', val: 'N', redo: 'R', all: 'Retour arrière', start: 'Clic / Espace' };
   const ghosts = AGENTS.slice(0, current).filter((_, i) => recordings[i]).map((a) => a.name).join(', ') || 'aucun';
   const act = enemies.filter((e) => e.active);
   const alive = act.filter((e) => e.alive).length;
@@ -1077,14 +1079,14 @@ function hudLines() {
       `Fantômes : ${ghosts} · vue plan : murs transparents`,
       current === ASSAULT_AGENT ? '⚠ ASSAUT FINAL : patrouilles décalées, renforts possibles' : 'Ennemis prévisibles : préparez le terrain',
       `${k.start} : lancer l’enregistrement`,
-      `${k.redo} : refaire · ${k.all} : tout effacer`,
+      `${k.redo} : recommencer · ${k.all} : tout effacer`,
     ];
     case 'running': return [
       `● REC ${ag.name} ${(tick * DT).toFixed(1)} s · Ennemis ${alive}/${act.length} · Go ${goCount}`,
-      liveHolding ? `⏸ EN ATTENTE — ${k.go} : donner le GO` : alert,
+      liveHolding ? `⏸ EN POSITION — ${k.go} : GO !` : alert,
       `Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`}${ammo === 0 && reloadT <= 0 ? ' — VIDE !' : ''} · Flash ${flashes}`,
-      `${k.shoot} tirer · ${k.rl} recharger · ${k.fl} flash · ${k.hold} attendre · ${k.go} GO`,
-      `${k.val} : valider ${ag.name}${current < 2 ? ' → agent suivant' : ''} · ${k.redo} : refaire${vr ? '' : ' · C : s’accroupir'}`,
+      `${k.shoot} tirer · ${k.fl} flash · ${k.go} ${liveHolding ? 'GO !' : 'en position'}`,
+      `${k.val} : ${current < 2 ? 'agent suivant' : 'terminer'} · ${k.redo} : recommencer${vr ? '' : ' · C : s’accroupir'}`,
     ];
     case 'ended': return [
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
