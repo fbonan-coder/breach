@@ -486,7 +486,8 @@ function lineMesh(points, color, opacity) {
 }
 function rebuildPlanVisuals() {
   disposeGroup(planGroup);
-  const LS = renderer.xr.isPresenting ? 2.2 : 4.2;   // taille des étiquettes
+  const LS = renderer.xr.isPresenting ? 1.3 : 4.2;   // taille des étiquettes (en VR, la maquette est réduite)
+  const labels = state === 'plan';                   // pendant l'assaut, seul le tracé reste, sans texte
   AGENTS.forEach((ag, i) => {
     const sel = i === selected && state === 'plan';
     const op = state === 'plan' ? (sel ? 1 : 0.45) : 0.35;
@@ -495,6 +496,7 @@ function rebuildPlanVisuals() {
     let holds = 0;
     pts.forEach((p, k) => {
       if (k === 0) {
+        if (!labels) return;
         const lbl = makeLabel(`${i + 1} · ${ag.name}`, ag.css);
         lbl.position.set(p.x, 1.2, p.z); lbl.scale.multiplyScalar(LS * 1.25);
         planGroup.add(lbl);
@@ -510,8 +512,8 @@ function rebuildPlanVisuals() {
         tip.rotation.x = -Math.PI / 2; tip.position.copy(a);
         planGroup.add(tip);
       }
-      if (p.hold || p.flash) {
-        if (p.hold) holds++;
+      if (p.hold) holds++;
+      if (labels && (p.hold || p.flash)) {
         const lbl = makeLabel(`${p.hold ? `⏸ GO ${holds}` : ''}${p.hold && p.flash ? ' · ' : ''}${p.flash ? '✸ flash' : ''}`, ag.css);
         lbl.position.set(p.x, 1.0, p.z); lbl.scale.multiplyScalar(LS);
         planGroup.add(lbl);
