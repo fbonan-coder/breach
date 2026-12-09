@@ -398,7 +398,10 @@ function enemyModel() {
   cone.rotation.x = -Math.PI / 2; cone.position.y = 0.03;
   g.add(eyes, cone);
   levelGroup.add(g);
-  return { g, eyes, cone, ch };
+  const zone = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 32), new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+  zone.rotation.x = -Math.PI / 2;
+  levelGroup.add(zone);
+  return { g, eyes, cone, ch, zone };
 }
 function buildEnemies() {
   enemies = L.enemies.map((d) => {
@@ -1025,6 +1028,9 @@ function resetWorld(seed) {
       [e.x, e.z, e.yaw] = patrolPos(e, 0);
     } else {
       e.x = e.home[0]; e.z = e.home[1]; e.yaw = e.baseYaw;
+      e.wrng = mulberry32(seed * 31 + enemies.indexOf(e) * 7919);
+      e.wR = e.guard ? 0.5 : 1.3;                  // rayon de flânerie autour du poste
+      e.wPause = 0.5 + e.wrng() * 2; e.wTarget = null; e.wLook = e.baseYaw; e.walking = false;
     }
     if (!e.reinf) e.g.visible = true;
     e.g.position.set(e.x, 0, e.z); e.g.rotation.set(0, e.yaw, 0);
@@ -1467,7 +1473,9 @@ function updateEnemies() {
     } else if (e.pts && e.alertTick === null) {
       [e.x, e.z, e.yaw] = patrolPos(e, tick * DT);
       e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
-    }
+    } else if (e.wR && e.alertTick === null && e.stun <= 0 && !e.target) {
+      wander(e);
+    } else e.walking = false;
     if (e.stun > 0) {
       e.stun -= DT;
       e.g.rotation.z = Math.sin(tick * 0.5) * 0.12;
@@ -1506,6 +1514,44 @@ function updateEnemies() {
       alertRoom(e.x, e.z);
     }
   }
+}
+// flânerie : quelques pas autour du poste, une pause, un regard alentour (déterministe grâce à la graine)
+function wander(e) {
+  if (e.wPause > 0) {
+    e.wPause -= DT;
+    e.walking = false;
+    let d = Math.atan2(Math.sin(e.wLook - e.yaw), Math.cos(e.wLook - e.yaw));
+    e.yaw += Math.max(-1.5 * DT, Math.min(1.5 * DT, d));
+    e.g.rotation.y = e.yaw;
+    if (e.wPause <= 0) {
+      // nouvelle destination dans le rayon, sans traverser un mur ni un meuble
+      for (let k = 0; k < 6; k++) {
+        const a = e.wrng() * Math.PI * 2, r = e.wR * (0.3 + 0.7 * e.wrng());
+        const tx = e.home[0] + Math.cos(a) * r, tz = e.home[1] + Math.sin(a) * r;
+        const [cx, cz] = collide(tx, tz, 0.3);
+        if (Math.hypot(cx - tx, cz - tz) > 0.01 || roomOf(tx, tz) !== roomOf(e.home[0], e.home[1])) continue;
+        if (!segmentClear({ x: e.x, z: e.z }, { x: tx, z: tz })) continue;
+        e.wTarget = [tx, tz];
+        break;
+      }
+      if (!e.wTarget) e.wPause = 1;
+    }
+    return;
+  }
+  if (!e.wTarget) return;
+  const dx = e.wTarget[0] - e.x, dz = e.wTarget[1] - e.z, d = Math.hypot(dx, dz);
+  if (d < 0.03) {
+    e.wTarget = null; e.walking = false;
+    e.wPause = 1.5 + e.wrng() * 3;
+    e.wLook = e.baseYaw + (e.wrng() - 0.5) * 2.2;  // regarde autour de sa direction de garde
+    return;
+  }
+  const st = Math.min(d, 0.65 * DT);
+  e.x += (dx / d) * st; e.z += (dz / d) * st;
+  const want = Math.atan2(-dx, -dz);
+  e.yaw += Math.max(-3 * DT, Math.min(3 * DT, Math.atan2(Math.sin(want - e.yaw), Math.cos(want - e.yaw))));
+  e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
+  e.walking = true;
 }
 function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(); }
 const playing = () => state === 'running' || state === 'replay';
@@ -2004,14 +2050,18 @@ renderer.setAnimationLoop(() => {
   // animations des personnages
   for (const e of enemies) {
     if (!e.alive || !e.ch) continue;
-    e.ch.play(e.stun > 0 ? 'HandsUp' : e.target ? 'Aim' : e.rushing || (e.pts && e.alertTick === null && playing()) ? 'Walk' : e.alertTick !== null ? 'Aim' : 'Idle');
+    e.ch.play(e.stun > 0 ? 'HandsUp' : e.target ? 'Aim' : e.rushing || e.walking || (e.pts && e.alertTick === null && playing()) ? 'Walk' : e.alertTick !== null ? 'Aim' : 'Idle');
   }
   for (const ch of animated) { if (ch.disposed) animated.delete(ch); else ch.mixer.update(dt); }
   for (const d of doors) d.pivot.rotation.y += ((d.open ? d.swing : 0) - d.pivot.rotation.y) * Math.min(1, dt * 10);
   updateFx(dt);
   if (scan) scan.position.y = (clock.elapsedTime * 0.5) % WALL_H;
   setXray(!(state === 'running' && liveActor));
-  for (const e of enemies) e.cone.visible = state === 'plan' && !e.pts && !e.reinf && e.alive;
+  for (const e of enemies) {
+    e.cone.visible = state === 'plan' && !e.pts && !e.reinf && e.alive;
+    e.zone.visible = state === 'plan' && !e.pts && !e.reinf;
+    if (e.zone.visible) { e.zone.position.set(e.home[0], 0.04, e.home[1]); e.zone.scale.setScalar(e.guard ? 0.5 + 0.4 : 1.3 + 0.4); }
+  }
   reticle.visible = state === 'plan' && reticleValid;
   if (reticle.visible) {
     reticle.position.set(reticlePos.x, 0.1, reticlePos.z);
