@@ -1,0 +1,15 @@
+{
+  "name": "breach",
+  "version": "1.0.0",
+  "description": "BREACH — prototype VR (Quest) de libération d'otage en équipe, agents rejoués en fantômes",
+  "scripts": {
+    "build": "node build.mjs && cp dist/breach.html docs/index.html"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
