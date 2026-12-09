@@ -5,7 +5,8 @@ Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : planifiez l
 - **Le plan** : vue de haut (en VR, une maquette posée sur une table), vous tracez le chemin de chaque agent point par point, où il vise, où il attend le **GO** et où il lance sa **grenade flash**. Les cônes rouges montrent le champ de vision des ennemis. Un plan d'exemple est fourni.
 - **L'assaut** : vous incarnez l'agent choisi ; les autres suivent le plan, ripostent seuls et attendent votre GO. Des renforts peuvent surgir. Mode **observateur** pour regarder le plan s'exécuter.
 - **Rediffusion** vue d'en haut après chaque assaut (simulation déterministe).
-- Style **hologramme tactique**.
+- Style **hologramme tactique** pour le décor ; personnages **low poly** animés (héros, méchant, otage) qui éclatent en morceaux quand ils sont touchés.
+- **Décor destructible** : caisses (3 balles) et barils explosifs (rayon de 2,6 m).
 
 ## Jouer
 
@@ -26,6 +27,7 @@ npm run build   # src/main.js + template.html → docs/index.html
 
 - `src/main.js` : tout le jeu (simulation à pas fixe de 1/60 s, déterministe, pour que les fantômes rejouent à l'identique ; l'imprévu de l'assaut final utilise une graine enregistrée).
 - `template.html` : page, écran d'intro, HUD.
+- `assets/` : personnages et armes au format GLB (intégrés dans le HTML au build).
 - `test/` : tests Playwright (plan, simulation du plan d'exemple, rediffusion identique, assaut joué).
 
 ## État

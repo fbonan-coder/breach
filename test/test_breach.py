@@ -9,7 +9,7 @@ async def main():
         errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        await pg.goto(URL); await pg.wait_for_timeout(700)
+        await pg.goto(URL); await pg.wait_for_function("document.querySelector('#intro .go').textContent.startsWith('Cliquez')", timeout=20000)
         await pg.evaluate("__breach.act('primary')"); await pg.wait_for_timeout(500)
         await pg.screenshot(path='test/p1_plan.png')
         st = lambda: pg.evaluate("[__breach.state, __breach.tick, __breach.endInfo, __breach.enemies.filter(e=>e.active&&e.alive).length, __breach.actors.map(a=>[a.kind,a.alive,a.waiting])]")
