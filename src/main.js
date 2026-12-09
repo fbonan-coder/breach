@@ -88,8 +88,54 @@ const LEVELS = [
     spawns: [[-3.5, 6, 0]],
     plans: [[wp(-3.5, 4.8, [-3.5, 0]), wp(-3.5, 3.0, [2.8, 3.0]), wp(-3.0, 1.0, [1.5, 0.9]), wp(-2.6, -0.5, [-0.6, -2.8]), wp(-2.6, -1.9, [-3.2, -2.6])]],
   },
-  { // 3 — deux agents, deux pièces
-    name: 'Niveau 3 · Binôme', short: 'Deux agents, deux pièces',
+  { // 3 — seul, un couloir qui dessert quatre pièces
+    name: 'Niveau 3 · Seul, le couloir', short: 'Seul, un couloir et quatre pièces',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 10,
+    bounds: [-6, 6, -5, 5],
+    rooms: [
+      { x0: 3, x1: 6, z0: -5, z1: -1, name: 'le bureau de l’otage' },
+      { x0: -6, x1: 3, z0: -5, z1: -1, name: 'le hall' },
+      { x0: -1, x1: 1, z0: -1, z1: 5, name: 'le couloir' },
+      { x0: -6, x1: -1, z0: -1, z1: 5, name: 'la salle ouest' },
+      { x0: 1, x1: 6, z0: -1, z1: 5, name: 'la salle est' },
+    ],
+    walls: [
+      seg(-6, -5, 6, -5), seg(-6, -5, -6, 5), seg(6, -5, 6, 1.5), seg(6, 2.5, 6, 5),
+      seg(-6, 5, -0.5, 5), seg(0.5, 5, 6, 5),                       // porte sud au bout du couloir
+      seg(-6, -1, -1, -1), seg(1, -1, 6, -1),                       // le couloir débouche sur le hall
+      seg(-1, -1, -1, 1.5), seg(-1, 2.5, -1, 5),                    // passage vers la salle ouest
+      seg(1, -1, 1, 3), seg(1, 4, 1, 5),                            // passage vers la salle est
+      seg(3, -5, 3, -3.5), seg(3, -2.5, 3, -1),                     // entrée du bureau
+      [-2.5, -3, 0.6, 0.6, WALL_H],                                 // pilier du hall
+      [4.8, -2.0, 1.2, 0.5, 0.9],                                   // bureau
+      [-3.5, 2.6, 1.4, 0.7, 0.9],                                   // table (salle ouest)
+      [3.4, 1.2, 1.4, 0.5, 1.0],                                    // comptoir (salle est)
+    ],
+    doors: [
+      { x: 0, z: 5, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
+      { x: 6, z: 2, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+    ],
+    enemies: [
+      { x: 4.4, z: -3.6, face: [5.2, -4.2], guard: true },
+      { x: -0.2, z: -3.2, face: [0, 2] },                           // surveille le couloir de bout en bout
+      { path: [[-5, -4.2], [2.2, -4.2]], speed: 1.0 },
+      { x: -4.5, z: 3.6, face: [-1, 2] },
+      { x: -5, z: 1.2, face: [-1, 2] },
+      { x: 4.5, z: 3.8, face: [1, 3.5] },
+    ],
+    hostage: [5.2, -4.2],
+    props: [
+      { type: 'baril', x: 1.5, z: -4.4 }, { type: 'baril', x: 5.3, z: 4.4 },
+      { type: 'caisse', x: -2.2, z: 4.2 }, { type: 'caisse', x: 5.2, z: 0.2 }, { type: 'caisse', x: -4.8, z: -2.0 },
+    ],
+    spawns: [[0, 7.2, 0]],
+    plans: [[
+      wp(0, 5.8, [0, 0]), wp(0, 3.6, [-0.2, -3.2]), wp(0, 3.5, [4.5, 3.8]), wp(0, 2.0, [-4.5, 3.6]), wp(-1.7, 2.0, [-4.5, 3.2]), wp(-1.7, 1.8, [-5, 1.2]), wp(0, 1.6, [0, -2]),
+      wp(0, -0.6, [-2, -4.2]), wp(2.2, -2.6, [4.4, -3.6]), wp(3.6, -3.0, [4.4, -3.6]),
+    ]],
+  },
+  { // 4 — deux agents, deux pièces
+    name: 'Niveau 4 · Binôme', short: 'Deux agents, deux pièces',
     agents: 2, react: 0.9, surprise: 1.4, exec: 9,
     bounds: [-5, 5, -4, 4],
     rooms: [{ x0: -5, x1: 0, z0: -4, z1: 4, name: 'la pièce de l’otage' }, { x0: 0, x1: 5, z0: -4, z1: 4, name: 'la salle est' }],
@@ -117,8 +163,8 @@ const LEVELS = [
       [wp(6.3, 1.5, [2, 1.5], true), wp(5.6, 1.5, [2.6, 0.4], false, true), wp(3.8, 1.0, [2.8, -2.6]), wp(3.8, 0.2, [3.4, 2.9])],
     ],
   },
-  { // 4 — trois agents, trois pièces
-    name: 'Niveau 4 · Équipe', short: 'Trois agents, trois pièces',
+  { // 5 — trois agents, trois pièces
+    name: 'Niveau 5 · Équipe', short: 'Trois agents, trois pièces',
     agents: 3, react: 0.8, surprise: 1.2, exec: 8,
     bounds: [-8, 8, -6, 6],
     rooms: [

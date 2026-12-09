@@ -2,7 +2,7 @@
 
 Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : planifiez la libération d'un otage sur une maquette, puis jouez l'un des trois agents pendant que les autres exécutent votre plan.
 
-- **Quatre niveaux** : seul dans une pièce, seul dans une grande salle avec alcôve et deux entrées, en binôme, en équipe de trois.
+- **Cinq niveaux** : seul dans une pièce, seul dans une grande salle avec alcôve, seul dans un couloir qui dessert quatre pièces, en binôme, en équipe de trois.
 - **Le plan** : vue de haut (en VR, une maquette posée sur une table), vous tracez le chemin de chaque agent point par point, où il vise, où il attend le **GO** et où il lance sa **grenade flash**. Les cônes rouges montrent le champ de vision des ennemis. Un plan d'exemple est fourni.
 - **L'assaut** : vous incarnez l'agent choisi ; les autres suivent le plan, ripostent seuls et attendent votre GO. Des renforts peuvent surgir. Mode **observateur** pour regarder le plan s'exécuter.
 - **Rediffusion** vue d'en haut après chaque assaut (simulation déterministe).
