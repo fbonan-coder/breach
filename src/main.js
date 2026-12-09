@@ -56,8 +56,40 @@ const LEVELS = [
     spawns: [[0, 5, 0]],
     plans: [[wp(0, 3.6, [0, 0]), wp(0, 2.2, [2.9, 1.2]), wp(-0.3, 1.2, [-2.2, -1.4])]],
   },
-  { // 2 — deux agents, deux pièces
-    name: 'Niveau 2 · Binôme', short: 'Deux agents, deux pièces',
+  { // 2 — seul, une grande pièce avec une alcôve, des piliers et deux entrées
+    name: 'Niveau 2 · Seul, la grande salle', short: 'Seul, une grande salle avec alcôve',
+    agents: 1, react: 1.0, surprise: 1.5, exec: 10,
+    bounds: [-5, 5, -4, 4],
+    rooms: [
+      { x0: -5, x1: -2, z0: -4, z1: -1.5, name: 'l’alcôve de l’otage' },   // pièce à part : le garde n'entend pas la grande salle
+      { x0: -5, x1: 5, z0: -4, z1: 4, name: 'la grande salle' },
+    ],
+    walls: [
+      seg(-5, -4, 5, -4), seg(-5, -4, -5, 4),
+      seg(-5, 4, -4, 4), seg(-3, 4, 5, 4),                 // porte sud (x = -3,5)
+      seg(5, -4, 5, 0.5), seg(5, 1.5, 5, 4),               // porte est (z = 1)
+      seg(-2, -4, -2, -1.5), seg(-5, -1.5, -3.2, -1.5),    // alcôve, entrée en (-2,6 ; -1,5)
+      [1, 0, 0.6, 0.6, WALL_H], [-0.6, 2.2, 0.6, 0.6, WALL_H],   // piliers
+      [2.6, -2.6, 1.6, 0.5, 1.0],                          // comptoir
+    ],
+    doors: [
+      { x: -3.5, z: 4, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
+      { x: 5, z: 1, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+    ],
+    enemies: [
+      { x: -3.2, z: -2.6, face: [-4.2, -3.2], guard: true },
+      { x: -0.6, z: -2.8, face: [-3.5, 4] },
+      { x: 3.4, z: -1.4, face: [5, 1] },
+      { path: [[-1.4, 0.9], [3.6, 0.9]], speed: 0.9 },
+      { x: 2.8, z: 3.0, face: [-3.5, 4] },
+    ],
+    hostage: [-4.2, -3.2],
+    props: [{ type: 'caisse', x: -4.2, z: 2.8 }, { type: 'caisse', x: 3.9, z: 2.7 }, { type: 'baril', x: 3.8, z: -3.3 }, { type: 'caisse', x: 0.4, z: -2.9 }],
+    spawns: [[-3.5, 6, 0]],
+    plans: [[wp(-3.5, 4.8, [-3.5, 0]), wp(-3.5, 3.0, [2.8, 3.0]), wp(-3.0, 1.0, [1.5, 0.9]), wp(-2.6, -0.5, [-0.6, -2.8]), wp(-2.6, -1.9, [-3.2, -2.6])]],
+  },
+  { // 3 — deux agents, deux pièces
+    name: 'Niveau 3 · Binôme', short: 'Deux agents, deux pièces',
     agents: 2, react: 0.9, surprise: 1.4, exec: 9,
     bounds: [-5, 5, -4, 4],
     rooms: [{ x0: -5, x1: 0, z0: -4, z1: 4, name: 'la pièce de l’otage' }, { x0: 0, x1: 5, z0: -4, z1: 4, name: 'la salle est' }],
@@ -85,8 +117,8 @@ const LEVELS = [
       [wp(6.3, 1.5, [2, 1.5], true), wp(5.6, 1.5, [2.6, 0.4], false, true), wp(3.8, 1.0, [2.8, -2.6]), wp(3.8, 0.2, [3.4, 2.9])],
     ],
   },
-  { // 3 — trois agents, trois pièces
-    name: 'Niveau 3 · Équipe', short: 'Trois agents, trois pièces',
+  { // 4 — trois agents, trois pièces
+    name: 'Niveau 4 · Équipe', short: 'Trois agents, trois pièces',
     agents: 3, react: 0.8, surprise: 1.2, exec: 8,
     bounds: [-8, 8, -6, 6],
     rooms: [
@@ -921,8 +953,9 @@ function drawPanel() {
   g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
   g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
   g.fillText(`PLAN D’ASSAUT — ${L.name}`, 36, 70, W - 72);
+  const bw = (W - 72 - (LEVELS.length - 1) * 14) / LEVELS.length;
   LEVELS.forEach((lv, n) => {
-    btn(36 + n * 282, 96, 264, 58, `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 26px system-ui' });
+    btn(36 + n * (bw + 14), 96, bw, 58, `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 26px system-ui' });
   });
   g.fillStyle = '#8fb3c4'; g.font = '24px system-ui';
   g.fillText(`${L.short} — choisissez un agent, puis tracez son chemin.`, 36, 192, W - 72);
