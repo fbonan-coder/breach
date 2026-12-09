@@ -10,6 +10,7 @@
   #hud .h{font-weight:700;font-size:16px}
   #hud .w{color:#ff6b6b;font-weight:600}
   #map{position:fixed;right:16px;top:16px;border-radius:10px;pointer-events:none}
+  #panel{position:fixed;right:16px;top:16px;width:min(380px,32vw);height:auto;display:none;cursor:pointer;z-index:3}
   #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#fff;opacity:.7;pointer-events:none}
   #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,16,.88);z-index:5;cursor:pointer}
   #intro .card{max-width:640px;padding:28px 32px;background:#111827;border:1px solid #2a3446;border-radius:16px;line-height:1.55}
@@ -25,8 +26,8 @@
   <p><b>Planifiez l'assaut sur la maquette, puis jouez l'un des trois agents pendant que les autres exécutent votre plan.</b></p>
   <p><b>1. Le plan.</b> Vue de haut, tracez le chemin de chaque agent point par point, indiquez où il vise, où il attend le <i>GO</i> et où il lance sa grenade flash. Les cônes rouges montrent ce que voient les ennemis. Un plan d'exemple est déjà tracé.</p>
   <p><b>2. L'assaut.</b> Vous incarnez l'agent sélectionné ; vos coéquipiers suivent le plan, ripostent seuls, et attendent votre <i>GO</i> aux points prévus. Le garde exécute l'otage <b>8 secondes</b> après avoir été alerté (sauf s'il est aveuglé). Des renforts peuvent surgir. Choisissez « observer » pour regarder le plan s'exécuter sans jouer.</p>
-  <p><b>Ordinateur — plan :</b> <span class="k">1</span> <span class="k">2</span> <span class="k">3</span> agent · <span class="k">4</span> observer · clic : point · clic droit : viser · <span class="k">G</span> attendre le GO · <span class="k">F</span> flash · <span class="k">⌫</span> annuler · <span class="k">C</span> effacer · <span class="k">Entrée</span> lancer.<br><b>Assaut :</b> <span class="k">ZQSD</span> + souris · clic tirer · <span class="k">G</span> GO · <span class="k">F</span> flash · <span class="k">C</span> s'accroupir · <span class="k">R</span> retour au plan · <span class="k">N</span> revoir.</p>
-  <p><b>Quest :</b> la maquette apparaît sur une table devant vous. L'aide des boutons s'affiche au-dessus des manettes.</p>
+  <p><b>Ordinateur — plan :</b> choisissez l'agent dans le tableau de droite · clic sur la maquette : point de passage · clic droit : viser · <span class="k">G</span> attendre le GO · <span class="k">F</span> flash · <span class="k">⌫</span> annuler.<br><b>Assaut :</b> <span class="k">ZQSD</span> + souris · clic tirer · <span class="k">G</span> GO · <span class="k">F</span> flash · <span class="k">C</span> s'accroupir · <span class="k">R</span> retour au plan · <span class="k">N</span> revoir.</p>
+  <p><b>Quest :</b> la maquette apparaît sur une table devant vous, le tableau de mission à sa gauche : pointez-le avec la manette droite et appuyez sur la gâchette pour choisir un agent, l'agent joué ou lancer l'assaut. L'aide des boutons s'affiche au-dessus des manettes.</p>
   <p class="go">Cliquez pour jouer à l'écran, ou « ENTER VR » dans le casque.</p>
 </div></div>
 <div id="hud"></div>

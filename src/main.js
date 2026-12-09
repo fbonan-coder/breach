@@ -41,9 +41,9 @@ const WALLS = [
   [6.2, -3.2, 1.4, 0.6, 1.0],                       // comptoir
 ];
 const DOOR_DEFS = [
-  { x: -5, z: -6, along: 'x', swing: -Math.PI / 2, out: [0, -1] },
-  { x: 0.5, z: 6, along: 'x', swing: Math.PI / 2, out: [0, 1] },
-  { x: 8, z: 0, along: 'z', swing: -Math.PI / 2, out: [1, 0] },
+  { x: -5, z: -6, along: 'x', swing: -Math.PI / 2, out: [0, -1], name: 'nord' },
+  { x: 0.5, z: 6, along: 'x', swing: Math.PI / 2, out: [0, 1], name: 'sud' },
+  { x: 8, z: 0, along: 'z', swing: -Math.PI / 2, out: [1, 0], name: 'est' },
 ];
 const ENEMY_DEFS = [
   { x: -6.2, z: 3.2, face: [-7, 4.6], guard: true },   // le garde surveille l'otage, pas la porte
@@ -484,43 +484,57 @@ function lineMesh(points, color, opacity) {
   l.frustumCulled = false;
   return l;
 }
+// petite étiquette carrée (numéro d'étape, icône)
+function makeTag(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(2,8,18,0.85)'; g.beginPath(); g.roundRect(4, 4, 120, 56, 14); g.fill();
+  g.strokeStyle = color; g.lineWidth = 4; g.stroke();
+  g.fillStyle = '#ffffff'; g.font = 'bold 38px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 64, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  sp.scale.set(0.5, 0.25, 1);
+  return sp;
+}
 function rebuildPlanVisuals() {
   disposeGroup(planGroup);
-  const LS = renderer.xr.isPresenting ? 1.3 : 4.2;   // taille des étiquettes (en VR, la maquette est réduite)
-  const labels = state === 'plan';                   // pendant l'assaut, seul le tracé reste, sans texte
+  const inPlan = state === 'plan';
+  const TS = renderer.xr.isPresenting ? 0.9 : 2.6;   // taille des étiquettes (en VR, la maquette est réduite)
   AGENTS.forEach((ag, i) => {
-    const sel = i === selected && state === 'plan';
-    const op = state === 'plan' ? (sel ? 1 : 0.45) : 0.35;
+    const sel = inPlan && i === selected;
+    const op = inPlan ? (sel ? 1 : 0.22) : 0.3;
     const pts = planPoints(i);
     planGroup.add(lineMesh(pts.map((p) => new V3(p.x, 0.07, p.z)), ag.color, op));
-    let holds = 0;
     pts.forEach((p, k) => {
       if (k === 0) {
-        if (!labels) return;
-        const lbl = makeLabel(`${i + 1} · ${ag.name}`, ag.css);
-        lbl.position.set(p.x, 1.2, p.z); lbl.scale.multiplyScalar(LS * 1.25);
-        planGroup.add(lbl);
+        if (inPlan) {
+          const t = makeTag(String(i + 1), ag.css);
+          t.position.set(p.x, 0.6, p.z); t.scale.multiplyScalar(TS * (sel ? 1.3 : 0.9));
+          t.material.opacity = sel ? 1 : 0.6;
+          planGroup.add(t);
+        }
         return;
       }
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 20), new THREE.MeshBasicMaterial({ color: ag.color, transparent: true, opacity: op, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.08, p.z);
       planGroup.add(ring);
-      if (p.aim) {
+      if (p.aim && (sel || !inPlan)) {
         const a = new V3(p.aim[0], 0.09, p.aim[1]);
-        planGroup.add(lineMesh([new V3(p.x, 0.09, p.z), a], p.flash ? 0xffffff : ag.color, op * 0.8));
-        const tip = new THREE.Mesh(new THREE.CircleGeometry(p.flash ? 0.3 : 0.12, 12), new THREE.MeshBasicMaterial({ color: p.flash ? 0xffffff : ag.color, transparent: true, opacity: op * (p.flash ? 0.5 : 0.9), side: THREE.DoubleSide }));
+        planGroup.add(lineMesh([new V3(p.x, 0.09, p.z), a], p.flash ? 0xffffff : ag.color, op * 0.7));
+        const tip = new THREE.Mesh(new THREE.CircleGeometry(p.flash ? 0.35 : 0.12, 14), new THREE.MeshBasicMaterial({ color: p.flash ? 0xffffff : ag.color, transparent: true, opacity: op * (p.flash ? 0.4 : 0.9), side: THREE.DoubleSide }));
         tip.rotation.x = -Math.PI / 2; tip.position.copy(a);
         planGroup.add(tip);
       }
-      if (p.hold) holds++;
-      if (labels && (p.hold || p.flash)) {
-        const lbl = makeLabel(`${p.hold ? `⏸ GO ${holds}` : ''}${p.hold && p.flash ? ' · ' : ''}${p.flash ? '✸ flash' : ''}`, ag.css);
-        lbl.position.set(p.x, 1.0, p.z); lbl.scale.multiplyScalar(LS);
-        planGroup.add(lbl);
+      if (sel) {   // numéro d'étape (+ icône GO / flash) uniquement pour l'agent en cours d'édition
+        const t = makeTag(`${k}${p.hold ? ' GO' : ''}${p.flash ? ' ✸' : ''}`, ag.css);
+        t.position.set(p.x, 0.5, p.z); t.scale.multiplyScalar(TS);
+        planGroup.add(t);
       }
     });
   });
   planGroup.visible = state !== 'intro';
+  panelDirty = true;
 }
 // réticule de la maquette
 const reticle = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
@@ -565,7 +579,135 @@ function planToggleFlash() {
 }
 function planUndo() { if (selected <= 2 && plans[selected].length) { plans[selected].pop(); rebuildPlanVisuals(); } }
 function planClear() { if (selected <= 2) { plans[selected] = []; rebuildPlanVisuals(); planSay(`Plan de ${AGENTS[selected].name} effacé.`); } }
-function planSelect(i) { selected = (i + 4) % 4; rebuildPlanVisuals(); }
+function planSelect(i) { selected = ((i % 3) + 3) % 3; rebuildPlanVisuals(); }
+
+// ---------------------------------------------------------------- tableau de mission
+// Trois cartes d'agent (ce que chacun fait, en clair), le choix de l'agent joué, et le bouton de lancement.
+// Le même canvas sert dans le casque (panneau pointé au laser) et à l'ordinateur (cliqué à la souris).
+let playAs = 0;                    // agent incarné pendant l'assaut (3 = observer)
+let panelDirty = true, panelHover = null, panelRegions = [];
+const roomNames = ['dehors', 'la pièce de l’otage', 'la salle centrale', 'la salle est'];
+function placeName(x, z) {
+  for (const d of doors) if (Math.hypot(x - d.x, z - d.z) < 2.2) return `la porte ${d.name}`;
+  return roomNames[roomOf(x, z) + 1];
+}
+function aimName(a) {
+  const guard = enemies.find((e) => e.guard);
+  if (Math.hypot(a[0] - hostage.pos.x, a[1] - hostage.pos.z) < 0.8) return '⚠ l’otage !';
+  if (Math.hypot(a[0] - guard.x, a[1] - guard.z) < 1.3) return 'le garde';
+  if (enemies.some((e) => !e.reinf && !e.pts && Math.hypot(a[0] - e.x, a[1] - e.z) < 1.3)) return 'un ennemi';
+  return `vers ${placeName(a[0], a[1])}`;
+}
+function nearDoor(x, z) { return doors.find((d) => Math.hypot(x - d.x, z - d.z) < 2.4); }
+function describePlan(i) {
+  const lines = [], pts = planPoints(i);
+  plans[i].forEach((w, k) => {
+    const prev = pts[k], r = roomOf(w.x, w.z), pr = roomOf(prev.x, prev.z), d = nearDoor(w.x, w.z);
+    let t;
+    if (r < 0) t = d ? `Se poste devant la porte ${d.name}` : 'Se déplace dehors';
+    else if (r !== pr) t = pr < 0 && d ? `Entre par la porte ${d.name}` : `Passe dans ${roomNames[r + 1]}`;
+    else t = `Avance dans ${roomNames[r + 1]}`;
+    lines.push(`${k + 1}. ${t}${w.aim && !w.flash ? ` — vise ${aimName(w.aim)}` : ''}`);
+    if (w.hold) lines.push('    ⏸ attend votre GO');
+    if (w.flash) lines.push(`    ✸ lance la flash dans ${roomNames[roomOf(w.aim[0], w.aim[1]) + 1]}`);
+  });
+  return lines;
+}
+const panelCanvas = document.createElement('canvas');
+panelCanvas.width = 900; panelCanvas.height = 1240;
+panelCanvas.id = 'panel';
+document.body.appendChild(panelCanvas);
+const panelTex = new THREE.CanvasTexture(panelCanvas);
+const panelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5 * 1240 / 900), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, depthTest: false }));
+panelMesh.renderOrder = 12;
+panelMesh.visible = false;
+rig.add(panelMesh);
+function drawPanel() {
+  const g = panelCanvas.getContext('2d'), W = panelCanvas.width;
+  panelRegions = [];
+  const btn = (x, y, w, h, label, action, { fill = 'rgba(34,211,238,0.12)', stroke = '#22d3ee', color = '#d8f6ff', font = 'bold 28px system-ui', on = false } = {}) => {
+    const hov = panelHover === action;
+    g.fillStyle = on ? stroke : hov ? 'rgba(255,255,255,0.18)' : fill;
+    g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill();
+    g.strokeStyle = stroke; g.lineWidth = hov ? 5 : 3; g.stroke();
+    g.fillStyle = on ? '#02060e' : color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(label, x + w / 2, y + h / 2 + 1, w - 16);
+    g.textAlign = 'left';
+    panelRegions.push({ x, y, w, h, action });
+  };
+  g.clearRect(0, 0, W, panelCanvas.height);
+  g.fillStyle = 'rgba(2,8,18,0.92)'; g.beginPath(); g.roundRect(0, 0, W, panelCanvas.height, 30); g.fill();
+  g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
+  g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
+  g.fillText('PLAN D’ASSAUT', 36, 70);
+  g.fillStyle = '#8fb3c4'; g.font = '24px system-ui';
+  g.fillText('Choisissez un agent, puis tracez son chemin sur la maquette.', 36, 108);
+  let y = 132;
+  AGENTS.forEach((ag, i) => {
+    const sel = i === selected, H = 300;
+    g.fillStyle = sel ? 'rgba(34,211,238,0.10)' : 'rgba(255,255,255,0.03)';
+    g.beginPath(); g.roundRect(24, y, W - 48, H, 20); g.fill();
+    g.strokeStyle = sel ? ag.css : 'rgba(255,255,255,0.15)'; g.lineWidth = sel ? 6 : 2; g.stroke();
+    panelRegions.push({ x: 24, y, w: W - 48, h: H, action: `edit:${i}` });
+    g.fillStyle = ag.css; g.beginPath(); g.arc(70, y + 46, 22, 0, 7); g.fill();
+    g.fillStyle = '#02060e'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), 70, y + 47); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#ffffff'; g.font = 'bold 34px system-ui';
+    g.fillText(`Agent ${i + 1} · ${ag.name}`, 108, y + 58);
+    if (sel) { g.fillStyle = ag.css; g.font = 'bold 22px system-ui'; g.fillText('✎ EN ÉDITION', 108, y + 88); }
+    const lines = describePlan(i);
+    g.font = '24px system-ui';
+    if (!lines.length) { g.fillStyle = '#6f8a99'; g.fillText('Aucun ordre : touchez la maquette pour tracer son chemin.', 48, y + 136, W - 100); }
+    lines.slice(0, 6).forEach((l, k) => { g.fillStyle = l.includes('⚠') ? '#ff6b6b' : l.startsWith('    ') ? '#bdf4ff' : '#e6f7ff'; g.fillText(l, 48, y + 128 + k * 30, W - 100); });
+    if (lines.length > 6) { g.fillStyle = '#6f8a99'; g.fillText(`… et ${lines.length - 6} autre(s)`, 48, y + 128 + 6 * 30, W - 100); }
+    btn(W - 330, y + 24, 140, 50, playAs === i ? '● JOUÉ' : 'Jouer', `play:${i}`, { stroke: ag.css, on: playAs === i, font: 'bold 24px system-ui' });
+    btn(W - 176, y + 24, 128, 50, 'Effacer', `clear:${i}`, { stroke: '#64748b', font: '24px system-ui' });
+    y += H + 16;
+  });
+  btn(24, y, W - 48, 64, playAs === 3 ? '● Observer seulement (personne n’est joué)' : 'Observer seulement (personne n’est joué)', 'play:3', { stroke: '#94a3b8', on: playAs === 3, font: '26px system-ui' });
+  y += 80;
+  btn(24, y, W - 48, 96, playAs === 3 ? '▶ LANCER (en observateur)' : `▶ LANCER — vous jouez ${AGENTS[playAs].name}`, 'launch', { fill: 'rgba(74,222,128,0.18)', stroke: '#4ade80', color: '#eafff0', font: 'bold 36px system-ui' });
+  panelTex.needsUpdate = true;
+}
+function panelAction(action) {
+  if (!action) return;
+  const [k, v] = action.split(':');
+  if (k === 'edit') planSelect(+v);
+  else if (k === 'play') { playAs = +v; if (playAs < 3) selected = playAs; rebuildPlanVisuals(); }
+  else if (k === 'clear') { selected = +v; planClear(); }
+  else if (k === 'launch') act('launch');
+  panelDirty = true;
+}
+function panelHit(px, py) {
+  return (panelRegions.filter((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h).pop() || {}).action || null;
+}
+// ordinateur : le tableau est affiché à droite de l'écran
+panelCanvas.addEventListener('mousemove', (e) => {
+  const r = panelCanvas.getBoundingClientRect();
+  const h = panelHit(((e.clientX - r.left) / r.width) * panelCanvas.width, ((e.clientY - r.top) / r.height) * panelCanvas.height);
+  if (h !== panelHover) { panelHover = h; panelDirty = true; }
+});
+panelCanvas.addEventListener('mouseleave', () => { panelHover = null; panelDirty = true; });
+panelCanvas.addEventListener('mousedown', (e) => {
+  e.stopPropagation(); ensureAudio();
+  const r = panelCanvas.getBoundingClientRect();
+  panelAction(panelHit(((e.clientX - r.left) / r.width) * panelCanvas.width, ((e.clientY - r.top) / r.height) * panelCanvas.height));
+});
+// casque : le tableau flotte à gauche de la maquette, tourné vers vous
+function placePanelVR() {
+  const yaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
+  const off = new V3(-0.62, -0.25, -0.42).applyAxisAngle(new V3(0, 1, 0), yaw);
+  panelMesh.position.copy(camera.position).add(off);
+  panelMesh.rotation.set(0, yaw + 0.85, 0, 'YXZ');
+}
+const _pRay = new THREE.Raycaster();
+function panelRayHit(origin, dir) {
+  if (!panelMesh.visible) return null;
+  _pRay.set(origin, dir);
+  const h = _pRay.intersectObject(panelMesh, false)[0];
+  if (!h) return null;
+  return { action: panelHit(h.uv.x * panelCanvas.width, (1 - h.uv.y) * panelCanvas.height), dist: h.distance };
+}
 
 // ---------------------------------------------------------------- état du jeu
 let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
@@ -661,9 +803,11 @@ function placeRig(x, z, yaw, y = 0, pitch = 0, scale = 1) {
 }
 function placePlanView() {
   if (renderer.xr.isPresenting) {
-    // maquette posée à hauteur de table, ~70 cm devant vous
-    placeRig(0, 0.45 * PLAN_SCALE + 6, 0, -0.85 * PLAN_SCALE, 0, PLAN_SCALE);
-  } else placeRig(0, 7.2, 0, 13.2, -1.18);
+    // maquette posée à hauteur de table, devant votre regard ; tableau de mission à gauche
+    const headYaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
+    placeRig(0, 0.45 * PLAN_SCALE + 6, -headYaw, -0.85 * PLAN_SCALE, 0, PLAN_SCALE);
+    placePanelVR();
+  } else placeRig(3.6, 7.2, 0, 13.2, -1.18);   // décalée à gauche pour laisser la place au tableau
 }
 function enterPlan() {
   resetWorld(1);
@@ -675,8 +819,8 @@ function enterPlan() {
 }
 function launch() {
   const seed = (Math.random() * 1e9) | 0;
-  spectator = selected > 2;
-  lastRun = { plans: clonePlans(), live: spectator ? null : selected, seed, rec: null };
+  spectator = playAs > 2;
+  lastRun = { plans: clonePlans(), live: spectator ? null : playAs, seed, rec: null };
   startSim(lastRun, false);
   if (!spectator) renderer.domElement.requestPointerLock && !renderer.xr.isPresenting && renderer.domElement.requestPointerLock();
   sfx.go();
@@ -1073,8 +1217,10 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (state === 'plan') {
-    const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
+    const k = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
     if (k !== undefined) planSelect(k);
+    else if (e.code === 'KeyP') panelAction(`play:${selected}`);
+    else if (e.code === 'KeyO') panelAction('play:3');
     else if (e.code === 'Tab') { e.preventDefault(); planSelect(selected + 1); }
     else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); act('launch'); }
     else if (e.code === 'KeyG') planToggleHold();
@@ -1161,10 +1307,9 @@ function makeHelpPanel() {
 const helpPanels = { left: makeHelpPanel(), right: makeHelpPanel() };
 function helpLabels() {
   const L = (rows) => ({ title: 'MAIN GAUCHE', rows }), R = (rows) => ({ title: 'MAIN DROITE', rows });
-  const sel = selected > 2 ? 'observer' : AGENTS[selected].name;
   if (state === 'plan') return {
-    left: L([['Gâchette', `agent suivant (${sel})`], ['X', selected > 2 ? 'lancer en observateur' : `lancer : jouer ${sel}`], ['Y', 'annuler le dernier point'], ['Y maintenu', 'effacer ce plan'], ['Clic stick', 'masquer l’aide']]),
-    right: R([['Gâchette', 'ajouter un point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
+    left: L([['X', 'lancer l’assaut'], ['Y', 'annuler le dernier point'], ['Y maintenu', 'effacer cet agent'], ['Gâchette', 'agent suivant'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Gâchette', 'tableau : cliquer · maquette : point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
   };
   if (state === 'running' && liveActor) return {
     left: L([['Stick', 'se déplacer'], ['Gâchette', `flash : serrer, lancer (${flashes})`], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
@@ -1268,10 +1413,13 @@ function pollXR(dt) {
         // rayon de la manette droite sur la maquette
         c.getWorldPosition(_cp); c.getWorldQuaternion(_cq);
         _cd.set(0, 0, -1).applyQuaternion(_cq);
-        const p = groundPoint(_cp, _cd);
+        const ph = panelRayHit(_cp, _cd);
+        const hov = ph ? ph.action : null;
+        if (hov !== panelHover) { panelHover = hov; panelDirty = true; if (hov) haptic('right', 0.2, 15); }
+        const p = ph ? null : groundPoint(_cp, _cd);
         reticleValid = !!p;
         if (p) reticlePos.copy(p);
-        if (edge(0) && reticleValid) planAdd(reticlePos.x, reticlePos.z);
+        if (edge(0)) { if (ph) panelAction(ph.action); else if (reticleValid) planAdd(reticlePos.x, reticlePos.z); }
         if (edge(1) && reticleValid) planAim(reticlePos.x, reticlePos.z);
         if (edge(4)) planToggleHold();
         if (edge(5)) planToggleFlash();
@@ -1345,14 +1493,13 @@ function hudLines() {
     ? `⚠ OTAGE EN DANGER : ${Math.max(0, EXEC_DELAY - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
     : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
   const team = actors.filter((a) => a.kind === 'ai').map((a) => `${AGENTS[a.i].name}${!a.alive ? ' ✕' : a.waiting ? ' ⏸' : ''}`).join(' · ');
-  const sel = selected > 2 ? 'OBSERVATEUR' : AGENTS[selected].name.toUpperCase();
+
   switch (state) {
     case 'intro': return ['BREACH', 'Cliquez pour commencer'];
     case 'plan': return [
-      `PLAN — agent : ${sel}${selected > 2 ? '' : ' (vous jouerez cet agent)'}`,
-      planMsgT > 0 ? planMsg : vr ? 'Gâchette D : point · Grip D : viser · A : attendre le GO · B : flash' : 'Clic : point de passage · clic droit : viser · G : attendre le GO · F : flash',
-      vr ? 'Gâchette G : agent suivant · Y : annuler (maintenu : effacer)' : '1 / 2 / 3 : agent · 4 : observer · ⌫ : annuler · C : effacer',
-      vr ? 'X : LANCER L’ASSAUT' : 'Entrée : LANCER L’ASSAUT',
+      `ÉDITION : Agent ${selected + 1} · ${AGENTS[selected].name}`,
+      planMsgT > 0 ? planMsg : 'Clic : ajouter un point · clic droit : viser ce point',
+      'G : attendre le GO ici · F : flash ici · ⌫ : annuler le dernier point',
     ];
     case 'running':
       if (!liveActor) return [`▶ SIMULATION ${(tick * DT).toFixed(1)} s · Ennemis ${alive}/${act_.length}`, alert, team, vr ? 'Y : retour au plan' : 'R : retour au plan'];
@@ -1450,9 +1597,12 @@ renderer.setAnimationLoop(() => {
   reticle.visible = state === 'plan' && reticleValid;
   if (reticle.visible) {
     reticle.position.set(reticlePos.x, 0.1, reticlePos.z);
-    reticle.material.color.setHex(selected > 2 ? 0xffffff : AGENTS[selected].color);
+    reticle.material.color.setHex(AGENTS[selected].color);
   }
-  vrHud.visible = renderer.xr.isPresenting && state !== 'intro';
+  vrHud.visible = renderer.xr.isPresenting && state !== 'intro' && (state !== 'plan' || planMsgT > 0);
+  panelMesh.visible = renderer.xr.isPresenting && state === 'plan';
+  panelCanvas.style.display = !renderer.xr.isPresenting && state === 'plan' ? 'block' : 'none';
+  if (panelDirty && state === 'plan') { panelDirty = false; drawPanel(); }
   const fps = state === 'running' && liveActor;
   playerGun.visible = fps || (state === 'plan' && renderer.xr.isPresenting);
   gunModel.visible = !!fps;
@@ -1469,7 +1619,7 @@ window.__breach = {
   act, enemies, hostage, rig, camera, doors, killLog,
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
-  setReact(v) { reactBase = v; }, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
+  setReact(v) { reactBase = v; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
   help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };

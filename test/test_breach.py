@@ -18,7 +18,7 @@ async def main():
         n0 = await pg.evaluate("__breach.plans[0].length")
         print('point à travers un mur refusé :', n0 == 3, await pg.inner_text('#hud'))
         # 2. simulation du plan d'exemple en observateur
-        await pg.evaluate("__breach.planSelect(3)"); await pg.keyboard.press('Enter')
+        await pg.evaluate("__breach.panelAction('play:3')"); await pg.keyboard.press('Enter')
         for t in range(14):
             await pg.wait_for_timeout(1000)
             s = await st()
@@ -35,7 +35,7 @@ async def main():
         print("rediffusion identique :", kills1 == kills2, kills1, kills2)
         # 3. assaut joué : vous êtes Alpha ; GO au clavier
         await pg.keyboard.press('KeyR'); await pg.wait_for_timeout(300)
-        await pg.evaluate("__breach.planSelect(0)"); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("__breach.panelAction('play:0')"); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
         await pg.screenshot(path='test/p4_live.png')
         print('équipe en attente :', await st())
         await pg.keyboard.press('KeyG'); await pg.wait_for_timeout(800)
