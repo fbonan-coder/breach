@@ -323,11 +323,27 @@ playerGun.add(gunModel);
 const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.5 }));
 laser.rotation.x = Math.PI / 2; laser.position.z = -3.2;
 playerGun.add(laser);
-function gunToDesktop() { camera.add(playerGun); playerGun.position.set(0.16, -0.16, -0.32); playerGun.rotation.set(0, 0, 0); laser.visible = false; }
+function gunToDesktop() {
+  camera.add(playerGun); playerGun.position.set(0.16, -0.16, -0.32); playerGun.rotation.set(0, 0, 0); laser.visible = false;
+  if (typeof playerGunL !== 'undefined') { camera.add(playerGunL); playerGunL.position.set(-0.16, -0.16, -0.32); playerGunL.rotation.set(0, 0, 0); }
+}
 gunToDesktop();
 const aimDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
 aimDot.renderOrder = 15; aimDot.visible = false;
 playerGun.add(aimDot);
+// pistolet de la main gauche (même construction)
+const playerGunL = new THREE.Group();
+const gunModelL = makeGun(0x67e8f9);
+playerGunL.add(gunModelL);
+const laserL = laser.clone(); laserL.material = laser.material.clone();
+const aimDotL = aimDot.clone(); aimDotL.material = aimDot.material.clone();
+playerGunL.add(laserL, aimDotL);
+camera.add(playerGunL); playerGunL.position.set(-0.16, -0.16, -0.32);
+// état des deux armes
+const guns = {
+  R: { root: playerGun, model: gunModel, laser, dot: aimDot, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'right' },
+  L: { root: playerGunL, model: gunModelL, laser: laserL, dot: aimDotL, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'left' },
+};
 const _lo = new V3(), _ld = new V3(), _lq = new THREE.Quaternion();
 // grenade tenue en main gauche (VR)
 const heldFlash = holo(new THREE.SphereGeometry(0.045, 8, 6), 0xffffff, 0.4);
@@ -1042,7 +1058,7 @@ function resetWorld(seed) {
   for (const g of grenades) scene.remove(g.mesh);
   grenades.length = 0;
   clearBullets();
-  goCount = 0; tick = 0; idleTicks = 0; alertTick = null; endInfo = null; pendingShots = []; shotQueued = false; throwQueued = null;
+  goCount = 0; tick = 0; idleTicks = 0; alertTick = null; endInfo = null; pendingShots = []; throwQueued = null;
   clearFx();
   ghostVisuals.forEach((v) => { v.group.visible = false; resetTrail(v); });
   scene.updateMatrixWorld(true);
@@ -1051,7 +1067,7 @@ function resetWorld(seed) {
 // ---- acteurs : 'live' (vous), 'ai' (exécute le plan), 'ghost' (votre passage rejoué)
 function baseActor(i, kind) {
   return { i, kind, hp: kind === 'ai' ? 2 : 3, isLive: kind === 'live', alive: true, waiting: false, aimHead: true,
-    head: new V3(), hq: new THREE.Quaternion(), gun: new V3(), gq: new THREE.Quaternion() };
+    head: new V3(), hq: new THREE.Quaternion(), gun: new V3(), gq: new THREE.Quaternion(), gun2: new V3(), gq2: new THREE.Quaternion() };
 }
 const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _off = new V3();
 function aiPose(a) {
@@ -1077,7 +1093,10 @@ function makeGhost(i, rec) {
   if (f) applyFrame(a, f); else a.head.set(AGENTS[i].spawn[0], 1.6, AGENTS[i].spawn[1]);
   return a;
 }
-function applyFrame(a, f) { a.head.fromArray(f.h); a.hq.fromArray(f.q); a.gun.fromArray(f.g); a.gq.fromArray(f.gq); }
+function applyFrame(a, f) {
+  a.head.fromArray(f.h); a.hq.fromArray(f.q); a.gun.fromArray(f.g); a.gq.fromArray(f.gq);
+  if (f.g2) { a.gun2.fromArray(f.g2); a.gq2.fromArray(f.gq2); }
+}
 
 function placeRig(x, z, yaw, y = 0, pitch = 0, scale = 1) {
   rig.scale.setScalar(scale);
@@ -1137,7 +1156,8 @@ function startSim(run, isReplay) {
     } else actors.push(makeAI(i, run.plans));
   });
   replayGo = isReplay && run.rec ? run.rec.goTicks : [];
-  ammo = MAG; reloadT = 0; flashes = FLASHES; heldFlash.visible = false;
+  for (const g of Object.values(guns)) { g.ammo = MAG; g.reloadT = 0; g.queued = false; }
+  flashes = FLASHES; heldFlash.visible = false;
   if (liveActor) { const ag = AGENTS[run.live]; placeRig(ag.spawn[0], ag.spawn[1], ag.yaw); }
   else { const [x0, x1, , z1] = L.bounds, k = Math.max((x1 - x0) / 16, 0.6); placeRig((x0 + x1) / 2, z1 + 8 * k, 0, 8 * k, -0.62); }
   state = isReplay ? 'replay' : 'running';
@@ -1214,12 +1234,13 @@ function spawnBullet(origin, dir, speed, team, shooter, color) {
   bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false });
 }
 function clearBullets() { for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; }
-function fire(a) {
+function fire(a, side = 'R') {
   a.shotT = 0.6;
+  const gp = side === 'L' ? a.gun2 : a.gun, gq = side === 'L' ? a.gq2 : a.gq;
   if (a.aimHead) { _o.copy(a.head); _d.set(0, 0, -1).applyQuaternion(a.hq); }
-  else { _o.copy(a.gun); _d.set(0, 0, -1).applyQuaternion(a.gq); }
+  else { _o.copy(gp); _d.set(0, 0, -1).applyQuaternion(gq); }
   spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
-  starBurst(_tmp.copy(a.gun).addScaledVector(_d, 0.3), 0xfff2b0, 7, 0.18, 0.07, _d);
+  starBurst(_tmp.copy(gp).addScaledVector(_d, 0.3), 0xfff2b0, 7, 0.18, 0.07, _d);
   sfx.shot();
   alertRoom(_o.x, _o.z);
 }
@@ -1374,20 +1395,24 @@ function advanceGhost(a) {
   const f = a.rec.frames[a.cursor];
   if (!f) return;
   applyFrame(a, f);
-  if (f.s) pendingShots.push(a);
+  if (f.s) pendingShots.push([a, 'R']);
+  if (f.s2) pendingShots.push([a, 'L']);
   if (f.fb) spawnGrenade(f.fb);
   a.cursor++;
 }
 function sampleLive(a) {
   camera.getWorldPosition(a.head); camera.getWorldQuaternion(a.hq);
   playerGun.getWorldPosition(a.gun); playerGun.getWorldQuaternion(a.gq);
+  playerGunL.getWorldPosition(a.gun2); playerGunL.getWorldQuaternion(a.gq2);
   if (!a.alive) return;
-  const shoot = shotQueued, fb = throwQueued;
-  shotQueued = false; throwQueued = null;
-  const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), s: shoot ? 1 : 0 };
+  const sR = guns.R.queued, sL = guns.L.queued, fb = throwQueued;
+  guns.R.queued = guns.L.queued = false; throwQueued = null;
+  const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), g2: a.gun2.toArray(), gq2: a.gq2.toArray(), s: sR ? 1 : 0 };
+  if (sL) f.s2 = 1;
   if (fb) f.fb = fb;
   liveRec.frames.push(f);
-  if (shoot) pendingShots.push(a);
+  if (sR) pendingShots.push([a, 'R']);
+  if (sL) pendingShots.push([a, 'L']);
   if (fb) spawnGrenade(fb);
 }
 // ---- agent autonome : suit le plan, attend le GO, lance sa flash, tire sur ce qu'il voit
@@ -1420,7 +1445,7 @@ function updateAI(a) {
     if (a.seen >= AI_REACT && a.cooldown <= 0 && err < 0.03) {
       a.cooldown = AI_COOLDOWN;
       aiPose(a);
-      pendingShots.push(a);
+      pendingShots.push([a, 'R']);
     }
     aiPose(a);
     return;                              // on s'arrête pour tirer
@@ -1573,7 +1598,7 @@ function simStep() {
     if (d.open) continue;
     if (actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
   }
-  for (const a of pendingShots) if (a.alive) fire(a);
+  for (const [a, side] of pendingShots) if (a.alive) fire(a, side);
   updateBullets();
   if (!playing()) return;
   updateGrenades();
@@ -1607,19 +1632,26 @@ function haptic(hand, strength, ms) {
     }
   }
 }
-function tryShoot() {
+let deskSide = 'L';
+function tryShoot(side) {
   if (!liveActor || !liveActor.alive) return;
-  if (reloadT > 0 || ammo <= 0) { sfx.empty(); tryReload(); return; }
-  ammo--;
-  shotQueued = true;
-  recoil = 1;
-  haptic('right', 0.8, 60);
-  if (ammo === 0) setTimeout(tryReload, 150);   // rechargement automatique à vide
+  if (!side) side = deskSide = deskSide === 'R' ? 'L' : 'R';   // à l'écran : les deux pistolets tirent à tour de rôle
+  const g = guns[side];
+  if (g.reloadT > 0 || g.ammo <= 0) { sfx.empty(); tryReload(side); return; }
+  g.ammo--;
+  g.queued = true;
+  g.recoil = 1;
+  haptic(g.hand, 0.8, 60);
+  if (g.ammo === 0) setTimeout(() => tryReload(side), 150);   // rechargement automatique à vide
 }
-function tryReload() {
-  if (state !== 'running' || reloadT > 0 || ammo === MAG) return;
-  reloadT = RELOAD_TIME;
-  sfx.reload();
+function tryReload(side) {
+  if (state !== 'running') return;
+  for (const k of side ? [side] : ['R', 'L']) {
+    const g = guns[k];
+    if (g.reloadT > 0 || g.ammo === MAG) continue;
+    g.reloadT = RELOAD_TIME;
+    sfx.reload();
+  }
 }
 function queueThrow(origin, vel) {
   if (state !== 'running' || flashes <= 0 || !liveActor || !liveActor.alive) return;
@@ -1636,7 +1668,8 @@ function act(action) {
       if (action === 'launch') launch();
       break;
     case 'running':
-      if (action === 'primary') tryShoot();
+      if (action === 'primary') tryShoot(renderer.xr.isPresenting ? 'R' : null);
+      else if (action === 'primaryL') tryShoot('L');
       else if (action === 'reload') tryReload();
       else if (action === 'go' && liveActor) { goCount++; liveRec.goTicks.push(tick + 1); sfx.go(); }
       else if (action === 'back') enterPlan();
@@ -1769,8 +1802,8 @@ function helpLabels() {
     right: R([['Gâchette', 'tableau : cliquer · maquette : point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
   };
   if (state === 'running' && liveActor) return {
-    left: L([['Stick', 'se déplacer'], ['Gâchette', `flash : serrer, lancer (${flashes})`], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
-    right: R([['Gâchette', 'tirer'], ['A', 'GO ! (l’équipe part)'], ['Grip', reloadT > 0 ? 'rechargement…' : `recharger (${ammo}/${MAG})`], ['Stick', 'tourner']]),
+    left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + MAG})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + MAG})`], ['A', 'GO ! (l’équipe part)'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
   };
   return {
     left: L([['Stick', 'se déplacer'], ['X', state === 'running' ? '—' : 'revoir l’assaut'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
@@ -1838,7 +1871,12 @@ const controllers = [0, 1].map((i) => {
       playerGun.position.set(0, -0.02, 0.05);
       playerGun.rotation.set(0, 0, 0);
       laser.visible = true;
-    } else c.add(heldFlash);
+    } else {
+      c.add(heldFlash);
+      c.add(playerGunL);
+      playerGunL.position.set(0, -0.02, 0.05);
+      playerGunL.rotation.set(0, 0, 0);
+    }
     c.add(helpPanels[e.data.handedness === 'right' ? 'right' : 'left']);
   });
   c.addEventListener('disconnected', () => { c.userData.src = null; });
@@ -1904,8 +1942,9 @@ function pollXR(dt) {
         if (pressed(5) && !c.userData.yLong && now - c.userData.yDown > 1200) { c.userData.yLong = true; planClear(); haptic('left', 1, 200); }
         if (released(5) && !c.userData.yLong) planUndo();
       } else {
-        if (edge(0) && state === 'running' && flashes > 0 && liveActor) heldFlash.visible = true;
-        if (released(0) && heldFlash.visible) {
+        if (edge(0)) act('primaryL');
+        if (edge(1) && state === 'running' && flashes > 0 && liveActor) heldFlash.visible = true;
+        if (released(1) && heldFlash.visible) {
           heldFlash.visible = false;
           const h = c.userData.hist, a = h[0], b = h[h.length - 1];
           const secs = Math.max(0.016, (b.t - a.t) / 1000);
@@ -1964,8 +2003,8 @@ function hudLines() {
         `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
         alert,
         `Équipe : ${team || '—'}`,
-        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`} · Flash ${flashes}`,
-        vr ? 'Gâchette D tirer · A GO · Gâchette G flash · Y plan' : `Clic tirer · G GO · F flash · C s’accroupir · R plan`,
+        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}`,
+        vr ? 'Gâchettes : tirer · A GO · Grip G : flash · Y plan' : `Clic tirer · G GO · F flash · C s’accroupir · R plan`,
       ];
     case 'ended': return [
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
@@ -2036,11 +2075,13 @@ renderer.setAnimationLoop(() => {
   desktopMove(dt);
   updateDesktopReticle();
   if (planMsgT > 0) planMsgT -= dt;
-  if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) { reloadT = 0; ammo = MAG; } }
-  recoil = Math.max(0, recoil - dt * 8);
-  gunModel.position.z = recoil * 0.05;
-  gunModel.rotation.x = recoil * 0.25;
-  gunModel.rotation.z = reloadT > 0 ? Math.sin((reloadT / RELOAD_TIME) * Math.PI) * 0.9 : 0;
+  for (const g of Object.values(guns)) {
+    if (g.reloadT > 0) { g.reloadT -= dt; if (g.reloadT <= 0) { g.reloadT = 0; g.ammo = MAG; } }
+    g.recoil = Math.max(0, g.recoil - dt * 8);
+    g.model.position.z = g.recoil * 0.05;
+    g.model.rotation.x = g.recoil * 0.25;
+    g.model.rotation.z = g.reloadT > 0 ? Math.sin((g.reloadT / RELOAD_TIME) * Math.PI) * (g.hand === 'left' ? -0.9 : 0.9) : 0;
+  }
   if (playing()) {
     acc += dt;
     let n = 0;
@@ -2073,18 +2114,22 @@ renderer.setAnimationLoop(() => {
   if (panelDirty && state === 'plan') { panelDirty = false; drawPanel(); }
   const fps = state === 'running' && liveActor;
   playerGun.visible = fps || (state === 'plan' && renderer.xr.isPresenting);
-  gunModel.visible = !!fps;
+  playerGunL.visible = !!fps;
+  gunModel.visible = gunModelL.visible = !!fps;
   laser.visible = renderer.xr.isPresenting && (fps || state === 'plan');
-  // en VR, le laser s'arrête sur ce qu'il touche, avec un point de visée
-  if (laser.visible && fps) {
-    playerGun.getWorldPosition(_lo); playerGun.getWorldQuaternion(_lq);
-    _ld.set(0, 0, -1).applyQuaternion(_lq);
-    let dist = wallDist(_lo, _ld, 30), onEnemy = false;
-    for (const e of liveEnemies()) { const t = rayEnemy(_lo, _ld, e); if (t < dist) { dist = t; onEnemy = true; } }
-    laser.scale.y = dist / 6; laser.position.z = -dist / 2;
-    aimDot.visible = true; aimDot.position.set(0, 0, -dist + 0.02);
-    aimDot.material.color.setHex(onEnemy ? 0xff3355 : 0xffffff);
-  } else { laser.scale.y = 1; laser.position.z = -3.2; aimDot.visible = false; }
+  laserL.visible = renderer.xr.isPresenting && !!fps;
+  // en VR, chaque laser s'arrête sur ce qu'il touche, avec un point de visée (rouge sur un ennemi)
+  for (const g of Object.values(guns)) {
+    if (g.laser.visible && fps) {
+      g.root.getWorldPosition(_lo); g.root.getWorldQuaternion(_lq);
+      _ld.set(0, 0, -1).applyQuaternion(_lq);
+      let dist = wallDist(_lo, _ld, 30), onEnemy = false;
+      for (const e of liveEnemies()) { const t = rayEnemy(_lo, _ld, e); if (t < dist) { dist = t; onEnemy = true; } }
+      g.laser.scale.y = dist / 6; g.laser.position.z = -dist / 2;
+      g.dot.visible = true; g.dot.position.set(0, 0, -dist + 0.02);
+      g.dot.material.color.setHex(onEnemy ? 0xff3355 : 0xffffff);
+    } else { g.laser.scale.y = 1; g.laser.position.z = -3.2; g.dot.visible = false; }
+  }
   updateHud();
   updateHelp();
   drawMap();
@@ -2102,7 +2147,7 @@ charsLoading.then(() => {
 window.__breach = {
   act, hostage, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get props() { return props; },
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
-  get ammo() { return ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
+  get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
   help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },

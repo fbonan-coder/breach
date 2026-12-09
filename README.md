@@ -16,7 +16,7 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 **Ordinateur — assaut** : ZQSD/WASD + souris · clic tirer · G : GO · F : flash · C : s'accroupir · R : retour au plan · N : revoir.
 
 **Quest — plan** : gâchette droite : point · grip droit : viser · A : attendre le GO · B : flash · gâchette gauche : agent suivant · Y : annuler (maintenu : effacer) · X : lancer.
-**Quest — assaut** : stick gauche/droit : se déplacer/tourner · gâchette droite : tirer (rechargement automatique) · A : GO · gâchette gauche maintenue puis relâchée : flash · Y : retour au plan · X : revoir. L'aide s'affiche au-dessus des manettes (clic stick gauche pour la masquer).
+**Quest — assaut** : un pistolet dans chaque main · stick gauche/droit : se déplacer/tourner · gâchettes : tirer (rechargement automatique à vide, grip droit pour recharger les deux) · grip gauche maintenu puis relâché : flash · A : GO · Y : retour au plan · X : revoir. L'aide s'affiche au-dessus des manettes (clic stick gauche pour la masquer).
 
 ## Développer
 
