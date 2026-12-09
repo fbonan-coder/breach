@@ -1,18 +1,21 @@
 # BREACH
 
-Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : vous libérez un otage avec une équipe de trois agents… que vous jouez tous, l'un après l'autre.
+Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : planifiez la libération d'un otage sur une maquette, puis jouez l'un des trois agents pendant que les autres exécutent votre plan.
 
-- Chaque agent est enregistré puis rejoué par son **fantôme** ; les **Go codes** synchronisent l'assaut.
-- Alpha et Bravo préparent le terrain face à des ennemis prévisibles ; Charlie mène l'**assaut final** face à des patrouilles décalées et des renforts imprévus.
-- Style **hologramme tactique** : murs transparents pendant la préparation, opaques pendant l'enregistrement, rediffusion vue d'en haut.
+- **Le plan** : vue de haut (en VR, une maquette posée sur une table), vous tracez le chemin de chaque agent point par point, où il vise, où il attend le **GO** et où il lance sa **grenade flash**. Les cônes rouges montrent le champ de vision des ennemis. Un plan d'exemple est fourni.
+- **L'assaut** : vous incarnez l'agent choisi ; les autres suivent le plan, ripostent seuls et attendent votre GO. Des renforts peuvent surgir. Mode **observateur** pour regarder le plan s'exécuter.
+- **Rediffusion** vue d'en haut après chaque assaut (simulation déterministe).
+- Style **hologramme tactique**.
 
 ## Jouer
 
-Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR). Il doit être servi en **HTTPS** pour que « ENTER VR » apparaisse dans le navigateur du Quest — par exemple via GitHub Pages (Settings → Pages → branche `main`, dossier `/docs`).
+Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publié sur GitHub Pages : https://fbonan-coder.github.io/breach/
 
-**Quest** : stick gauche se déplacer · stick droit tourner · gâchette droite tirer (rechargement automatique à vide, grip droit pour recharger avant) · gâchette gauche maintenue puis relâchée : flash · A en position / GO · X agent suivant · Y recommencer (maintenu 1,5 s : tout effacer) · clic stick gauche : afficher/masquer l'aide des manettes.
+**Ordinateur — plan** : 1 / 2 / 3 agent · 4 observer · clic : point de passage · clic droit : viser · G : attendre le GO · F : flash · Retour arrière : annuler · C : effacer · Entrée : lancer.
+**Ordinateur — assaut** : ZQSD/WASD + souris · clic tirer · G : GO · F : flash · C : s'accroupir · R : retour au plan · N : revoir.
 
-**Ordinateur** : ZQSD/WASD + souris · clic tirer · E recharger · F flash · C s'accroupir · G en position / GO · N agent suivant · R recommencer · Retour arrière tout effacer.
+**Quest — plan** : gâchette droite : point · grip droit : viser · A : attendre le GO · B : flash · gâchette gauche : agent suivant · Y : annuler (maintenu : effacer) · X : lancer.
+**Quest — assaut** : stick gauche/droit : se déplacer/tourner · gâchette droite : tirer (rechargement automatique) · A : GO · gâchette gauche maintenue puis relâchée : flash · Y : retour au plan · X : revoir. L'aide s'affiche au-dessus des manettes (clic stick gauche pour la masquer).
 
 ## Développer
 
@@ -23,8 +26,8 @@ npm run build   # src/main.js + template.html → docs/index.html
 
 - `src/main.js` : tout le jeu (simulation à pas fixe de 1/60 s, déterministe, pour que les fantômes rejouent à l'identique ; l'imprévu de l'assaut final utilise une graine enregistrée).
 - `template.html` : page, écran d'intro, HUD.
-- `test/` : tests Playwright (victoire scriptée, rediffusion identique, flash, renforts).
+- `test/` : tests Playwright (plan, simulation du plan d'exemple, rediffusion identique, assaut joué).
 
 ## État
 
-Prototype jouable, testé sur ordinateur, pas encore dans le casque. Prochaines étapes : test Quest, réglage de la difficulté, vidéo de 20 secondes.
+Prototype jouable. Prochaines étapes : test de la maquette dans le Quest, option « prendre la place » d'un agent pour enregistrer son passage, réglage de la difficulté.

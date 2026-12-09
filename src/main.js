@@ -1,5 +1,5 @@
-// BREACH — prototype : libération d'otage en équipe, chaque agent est joué tour à tour
-// puis rejoué par son fantôme. three.js + WebXR, un seul fichier HTML. Style hologramme.
+// BREACH — prototype : libération d'otage en équipe. On planifie l'assaut sur une maquette vue de haut,
+// puis on joue un agent pendant que les autres exécutent le plan. three.js + WebXR, un seul fichier HTML. Style hologramme.
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 
@@ -14,8 +14,10 @@ const FOV_COS = Math.cos(THREE.MathUtils.degToRad(60));
 const MOVE_SPEED = 2.4;
 const DOOR_RADIUS = 0.75;
 const MAG = 8, RELOAD_TIME = 1.2, FLASHES = 1;
-const FLASH_FUSE = 1.5, FLASH_RADIUS = 7, STUN = 3.5;
-const ASSAULT_AGENT = 2;           // Charlie = assaut final, avec imprévus
+const SURPRISE = 1.2;              // un ennemi pris par surprise met plus de temps à réagir
+const FLASH_FUSE = 1.0, FLASH_RADIUS = 7, STUN = 3.5;
+const AI_REACT = 0.35, AI_COOLDOWN = 0.3, AI_SPEED = 2.0, AI_FOV_COS = Math.cos(THREE.MathUtils.degToRad(75));
+const PLAN_SCALE = 14;             // en VR, la maquette est vue 14 fois plus petite
 
 const AGENTS = [
   { name: 'Alpha', color: 0x3b82f6, css: '#3b82f6', spawn: [-5, -8.5], yaw: Math.PI },
@@ -231,9 +233,12 @@ function enemyModel() {
   eyes.position.set(0, 1.57, -0.135);
   const gun = makeGun(RED);
   gun.position.set(0.18, 1.25, -0.25);
-  g.add(body, head, eyes, gun);
+  const cone = new THREE.Mesh(new THREE.CircleGeometry(4, 20, Math.PI / 2 - Math.PI / 3, (Math.PI * 2) / 3),
+    new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+  cone.rotation.x = -Math.PI / 2; cone.position.y = 0.03;
+  g.add(body, head, eyes, gun, cone);
   scene.add(g);
-  return { g, eyes };
+  return { g, eyes, cone };
 }
 const enemies = ENEMY_DEFS.map((d) => {
   const e = { ...d, ...enemyModel(), alive: true, active: !d.reinf, target: null, seen: 0, cooldown: 0, stun: 0, react: REACT };
@@ -437,67 +442,212 @@ function collide(x, z, r = 0.25) {
   return [x, z];
 }
 
+// ---------------------------------------------------------------- plan (maquette)
+// Pour chaque agent : une liste de points de passage { x, z, hold, flash, aim:[x,z]|null }.
+// hold = attendre le GO à ce point ; flash = lancer la grenade vers aim à ce point (après le GO).
+const DEFAULT_PLANS = [
+  [ // Alpha : porte nord, flash dans la pièce de l'otage au GO, puis entrée
+    { x: -5, z: -6.6, hold: true, flash: true, aim: [-5.6, 2.2] },
+    { x: -5, z: -4.6, hold: false, flash: false, aim: [-6.2, 3.2] },
+    { x: -4.2, z: -1.2, hold: false, flash: false, aim: [-6.2, 3.6] },
+  ],
+  [ // Bravo : porte sud, flash dans la pièce centrale au GO
+    { x: 0.5, z: 7.3, hold: true, flash: false, aim: [0.5, 0] },
+    { x: 0.5, z: 6.6, hold: false, flash: true, aim: [0.6, 1.0] },
+    { x: 0.4, z: 4.6, hold: false, flash: false, aim: [-1.3, -0.8] },
+    { x: 1.6, z: 1.6, hold: false, flash: false, aim: [2.3, -4.8] },
+  ],
+  [ // Charlie : porte est, flash dans la pièce est au GO
+    { x: 9.2, z: 0, hold: true, flash: false, aim: [5, 0] },
+    { x: 8.6, z: 0, hold: false, flash: true, aim: [5.2, 0.8] },
+    { x: 6.6, z: 0.2, hold: false, flash: false, aim: [5.6, 4.6] },
+    { x: 6.6, z: -0.4, hold: false, flash: false, aim: [5, -4.6] },
+  ],
+];
+let plans = DEFAULT_PLANS.map((p) => p.map((w) => ({ ...w, aim: w.aim && [...w.aim] })));
+let selected = 0;                 // agent édité et joué (3 = observer)
+let planMsg = '', planMsgT = 0;
+const clonePlans = () => plans.map((p) => p.map((w) => ({ ...w, aim: w.aim && [...w.aim] })));
+const planPoints = (i, pl = plans) => [{ x: AGENTS[i].spawn[0], z: AGENTS[i].spawn[1] }, ...pl[i]];
+
+// visuels du plan
+const planGroup = new THREE.Group();
+scene.add(planGroup);
+function disposeGroup(g) {
+  for (const o of [...g.children]) {
+    g.remove(o);
+    o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material && c.material.map) c.material.map.dispose(); });
+  }
+}
+function lineMesh(points, color, opacity) {
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+  l.frustumCulled = false;
+  return l;
+}
+function rebuildPlanVisuals() {
+  disposeGroup(planGroup);
+  const LS = renderer.xr.isPresenting ? 2.2 : 4.2;   // taille des étiquettes
+  AGENTS.forEach((ag, i) => {
+    const sel = i === selected && state === 'plan';
+    const op = state === 'plan' ? (sel ? 1 : 0.45) : 0.35;
+    const pts = planPoints(i);
+    planGroup.add(lineMesh(pts.map((p) => new V3(p.x, 0.07, p.z)), ag.color, op));
+    let holds = 0;
+    pts.forEach((p, k) => {
+      if (k === 0) {
+        const lbl = makeLabel(`${i + 1} · ${ag.name}`, ag.css);
+        lbl.position.set(p.x, 1.2, p.z); lbl.scale.multiplyScalar(LS * 1.25);
+        planGroup.add(lbl);
+        return;
+      }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 20), new THREE.MeshBasicMaterial({ color: ag.color, transparent: true, opacity: op, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.08, p.z);
+      planGroup.add(ring);
+      if (p.aim) {
+        const a = new V3(p.aim[0], 0.09, p.aim[1]);
+        planGroup.add(lineMesh([new V3(p.x, 0.09, p.z), a], p.flash ? 0xffffff : ag.color, op * 0.8));
+        const tip = new THREE.Mesh(new THREE.CircleGeometry(p.flash ? 0.3 : 0.12, 12), new THREE.MeshBasicMaterial({ color: p.flash ? 0xffffff : ag.color, transparent: true, opacity: op * (p.flash ? 0.5 : 0.9), side: THREE.DoubleSide }));
+        tip.rotation.x = -Math.PI / 2; tip.position.copy(a);
+        planGroup.add(tip);
+      }
+      if (p.hold || p.flash) {
+        if (p.hold) holds++;
+        const lbl = makeLabel(`${p.hold ? `⏸ GO ${holds}` : ''}${p.hold && p.flash ? ' · ' : ''}${p.flash ? '✸ flash' : ''}`, ag.css);
+        lbl.position.set(p.x, 1.0, p.z); lbl.scale.multiplyScalar(LS);
+        planGroup.add(lbl);
+      }
+    });
+  });
+  planGroup.visible = state !== 'intro';
+}
+// réticule de la maquette
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+reticle.rotation.x = -Math.PI / 2;
+reticle.visible = false;
+scene.add(reticle);
+const reticlePos = new V3();
+let reticleValid = false;
+
+function planSay(msg) { planMsg = msg; planMsgT = 2.5; }
+function segmentClear(a, b) {
+  // les murs (et meubles) bloquent le trajet ; les portes, non (elles s'ouvrent au passage)
+  _dir.set(b.x - a.x, 0, b.z - a.z);
+  const len = _dir.length();
+  if (len < 0.05) return true;
+  _dir.divideScalar(len);
+  raycaster.set(_tmp.set(a.x, 0.5, a.z), _dir); raycaster.far = len;
+  return raycaster.intersectObjects(wallMeshes, false).length === 0;
+}
+function planAdd(x, z) {
+  if (selected > 2) return planSay('Choisissez un agent (1, 2 ou 3) pour tracer son chemin.');
+  const pts = planPoints(selected), last = pts[pts.length - 1];
+  if (Math.abs(x) > 12 || Math.abs(z) > 11) return planSay('Hors de la carte.');
+  if (!segmentClear(last, { x, z })) return planSay('⚠ Passage bloqué : contournez par une porte.');
+  plans[selected].push({ x, z, hold: false, flash: false, aim: null });
+  rebuildPlanVisuals();
+}
+function planLastWp() {
+  if (selected > 2) return null;
+  const p = plans[selected];
+  if (!p.length) { planSay('Ajoutez d’abord un point de passage.'); return null; }
+  return p[p.length - 1];
+}
+function planAim(x, z) { const w = planLastWp(); if (w) { w.aim = [x, z]; rebuildPlanVisuals(); } }
+function planToggleHold() { const w = planLastWp(); if (w) { w.hold = !w.hold; rebuildPlanVisuals(); } }
+function planToggleFlash() {
+  const w = planLastWp();
+  if (!w) return;
+  if (!w.flash && plans[selected].some((p) => p.flash)) return planSay('Une seule flash par agent.');
+  if (!w.flash && !w.aim) return planSay('Visez d’abord l’endroit où lancer la flash.');
+  w.flash = !w.flash; rebuildPlanVisuals();
+}
+function planUndo() { if (selected <= 2 && plans[selected].length) { plans[selected].pop(); rebuildPlanVisuals(); } }
+function planClear() { if (selected <= 2) { plans[selected] = []; rebuildPlanVisuals(); planSay(`Plan de ${AGENTS[selected].name} effacé.`); } }
+function planSelect(i) { selected = (i + 4) % 4; rebuildPlanVisuals(); }
+
 // ---------------------------------------------------------------- état du jeu
-let state = 'intro';    // intro | ready | running | ended | replay | replayEnd
-let current = 0;
-const recordings = [null, null, null];
-let actors = [], liveActor = null, liveRec = null, liveHolding = false;
+let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
+let actors = [], liveActor = null, liveRec = null, lastRun = null;
 let goCount = 0, tick = 0, alertTick = null, endInfo = null, replayGo = [];
 let shotQueued = false, throwQueued = null, pendingShots = [];
-let runSeed = 1, assault = false, reactBase = REACT;
-let ammo = MAG, reloadT = 0, flashes = FLASHES;
+let runSeed = 1, reactBase = REACT, spectator = false, autoGo = false;
+let ammo = MAG, reloadT = 0, flashes = FLASHES, idleTicks = 0;
 const grenades = [];
 
-function resetWorld(seed, isAssault) {
-  runSeed = seed; assault = isAssault;
+function resetWorld(seed) {
+  runSeed = seed;
   const rng = mulberry32(seed);
   for (const d of doors) { d.open = false; d.pivot.rotation.y = 0; dim(d.mesh, 1); }
   applyLook();
   for (const e of enemies) {
-    e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0; e.alertTick = null;
-    // imprévu de l'assaut final : réflexes variables, patrouilles décalées
-    e.react = reactBase + (assault ? (rng() - 0.5) * 0.3 : 0);
+    e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0; e.alertTick = null; e.rushing = false;
+    e.react = reactBase + (rng() - 0.5) * 0.2;
     if (e.reinf) {
+      // renforts : porte et délai tirés au sort (graine enregistrée, donc rejouable)
       e.active = false;
       const door = doors[Math.floor(rng() * doors.length)];
       e.door = door;
-      e.delay = Math.round((4 + rng() * 3) * 60);
+      e.delay = Math.round((5 + rng() * 4) * 60);
       e.from = [door.x + door.out[0] * 3, door.z + door.out[1] * 3];
       e.to = [door.x - door.out[0] * 2.2 + (rng() - 0.5), door.z - door.out[1] * 2.2 + (rng() - 0.5)];
       e.x = e.from[0]; e.z = e.from[1];
       e.yaw = Math.atan2(door.out[0], door.out[1]);
       e.g.visible = false;
     } else if (e.pts) {
-      e.phase = assault ? rng() * e.len : 0;
+      e.phase = 0;
       [e.x, e.z, e.yaw] = patrolPos(e, 0);
     } else {
-      e.x = ENEMY_DEFS[enemies.indexOf(e)].x; e.z = ENEMY_DEFS[enemies.indexOf(e)].z; e.yaw = e.baseYaw;
+      const d = ENEMY_DEFS[enemies.indexOf(e)];
+      e.x = d.x; e.z = d.z; e.yaw = e.baseYaw;
     }
     if (!e.reinf) e.g.visible = true;
     e.g.position.set(e.x, 0, e.z); e.g.rotation.set(0, e.yaw, 0);
     e.eyes.visible = true; e.eyes.material.color.setHex(0xff8090);
+    e.cone.visible = !e.pts && !e.reinf;
     dim(e.g, 1);
   }
   hostage.alive = true; hostage.g.rotation.set(0, Math.PI * 0.8, 0); hostage.g.position.y = 0; dim(hostage.g, 1);
   for (const g of grenades) scene.remove(g.mesh);
   grenades.length = 0;
-  goCount = 0; tick = 0; alertTick = null; endInfo = null; pendingShots = []; shotQueued = false; throwQueued = null;
+  goCount = 0; tick = 0; idleTicks = 0; alertTick = null; endInfo = null; pendingShots = []; shotQueued = false; throwQueued = null;
   clearFx();
   ghostVisuals.forEach((v) => { v.group.visible = false; resetTrail(v); });
   scene.updateMatrixWorld(true);
 }
-function makeActor(i, rec, isLive) {
-  return { i, rec, isLive, cursor: 0, alive: true, waiting: false, aimHead: rec.aimHead,
+
+// ---- acteurs : 'live' (vous), 'ai' (exécute le plan), 'ghost' (votre passage rejoué)
+function baseActor(i, kind) {
+  return { i, kind, isLive: kind === 'live', alive: true, waiting: false, aimHead: true,
     head: new V3(), hq: new THREE.Quaternion(), gun: new V3(), gq: new THREE.Quaternion() };
 }
-function applyFrame(a, f) { a.head.fromArray(f.h); a.hq.fromArray(f.q); a.gun.fromArray(f.g); a.gq.fromArray(f.gq); }
-function makeGhost(i) {
-  const a = makeActor(i, recordings[i], false);
-  const first = a.rec.frames.find((f) => f.h);
-  if (first) applyFrame(a, first);
+const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _off = new V3();
+function aiPose(a) {
+  a.head.set(a.x, 1.6, a.z);
+  _eul.set(a.pitch, a.yaw, 0); a.hq.setFromEuler(_eul);
+  a.gun.copy(a.head).add(_off.set(0.16, -0.22, -0.3).applyQuaternion(a.hq)); a.gq.copy(a.hq);
+}
+function makeAI(i, plan) {
+  const a = baseActor(i, 'ai');
+  a.pts = planPoints(i, plan);
+  a.k = 1; a.x = a.pts[0].x; a.z = a.pts[0].z;
+  const first = a.pts[1] || a.pts[0];
+  a.yaw = Math.atan2(-(first.x - a.x), -(first.z - a.z)) || AGENTS[i].yaw; a.pitch = 0;
+  a.holdsDone = 0; a.pause = 0; a.thrown = false; a.flashDone = new Set();
+  a.target = null; a.seen = 0; a.cooldown = 0;
+  aiPose(a);
   return a;
 }
-function placeRig(x, z, yaw, y = 0, pitch = 0) {
+function makeGhost(i, rec) {
+  const a = baseActor(i, 'ghost');
+  a.rec = rec; a.cursor = 0; a.aimHead = rec.aimHead;
+  const f = rec.frames[0];
+  if (f) applyFrame(a, f); else a.head.set(AGENTS[i].spawn[0], 1.6, AGENTS[i].spawn[1]);
+  return a;
+}
+function applyFrame(a, f) { a.head.fromArray(f.h); a.hq.fromArray(f.q); a.gun.fromArray(f.g); a.gq.fromArray(f.gq); }
+
+function placeRig(x, z, yaw, y = 0, pitch = 0, scale = 1) {
+  rig.scale.setScalar(scale);
   rig.position.set(x, y, z);
   rig.rotation.set(0, yaw, 0);
   if (!renderer.xr.isPresenting) camera.rotation.x = pitch;
@@ -507,47 +657,60 @@ function placeRig(x, z, yaw, y = 0, pitch = 0) {
     rig.position.x += x - h.x; rig.position.z += z - h.z;
   }
 }
-function prepareRun() {
-  const isAssault = current === ASSAULT_AGENT;
-  resetWorld(isAssault ? (Math.random() * 1e9) | 0 : 12345, isAssault);
-  actors = [];
-  for (let i = 0; i < current; i++) if (recordings[i]) actors.push(makeGhost(i));
-  liveActor = null; liveRec = null; liveHolding = false;
-  ammo = MAG; reloadT = 0; flashes = FLASHES; heldFlash.visible = false;
-  const a = AGENTS[current];
-  placeRig(a.spawn[0], a.spawn[1], a.yaw);
-  state = 'ready';
+function placePlanView() {
+  if (renderer.xr.isPresenting) {
+    // maquette posée à hauteur de table, ~70 cm devant vous
+    placeRig(0, 0.45 * PLAN_SCALE + 6, 0, -0.85 * PLAN_SCALE, 0, PLAN_SCALE);
+  } else placeRig(0, 7.2, 0, 13.2, -1.18);
 }
-function startRun() {
-  liveRec = { frames: [], goTicks: [], aimHead: !renderer.xr.isPresenting, seed: runSeed, assault };
-  liveActor = makeActor(current, liveRec, true);
-  actors.push(liveActor);
-  state = 'running';
+function enterPlan() {
+  resetWorld(1);
+  actors = []; liveActor = null;
+  if (document.pointerLockElement) document.exitPointerLock();
+  state = 'plan';
+  placePlanView();
+  rebuildPlanVisuals();
+}
+function launch() {
+  const seed = (Math.random() * 1e9) | 0;
+  spectator = selected > 2;
+  lastRun = { plans: clonePlans(), live: spectator ? null : selected, seed, rec: null };
+  startSim(lastRun, false);
+  if (!spectator) renderer.domElement.requestPointerLock && !renderer.xr.isPresenting && renderer.domElement.requestPointerLock();
   sfx.go();
 }
+function startSim(run, isReplay) {
+  resetWorld(run.seed);
+  actors = [];
+  liveActor = null;
+  autoGo = run.live === null;            // sans joueur, le GO part quand toute l'équipe est en position
+  AGENTS.forEach((_, i) => {
+    if (i === run.live) {
+      if (isReplay) actors.push(makeGhost(i, run.rec));
+      else {
+        liveRec = { frames: [], goTicks: [], aimHead: !renderer.xr.isPresenting };
+        run.rec = liveRec;
+        liveActor = baseActor(i, 'live');
+        actors.push(liveActor);
+      }
+    } else actors.push(makeAI(i, run.plans));
+  });
+  replayGo = isReplay && run.rec ? run.rec.goTicks : [];
+  ammo = MAG; reloadT = 0; flashes = FLASHES; heldFlash.visible = false;
+  if (liveActor) { const ag = AGENTS[run.live]; placeRig(ag.spawn[0], ag.spawn[1], ag.yaw); }
+  else placeRig(0, 14, 0, 8, -0.62);
+  state = isReplay ? 'replay' : 'running';
+  rebuildPlanVisuals();
+}
+function startReplay() { if (lastRun) startSim(lastRun, true); }
 function endRun(kind, msg) {
   if (state === 'replay') { state = 'replayEnd'; endInfo = { kind, msg }; kind === 'win' ? sfx.win() : sfx.fail(); return; }
   if (state !== 'running') return;
   state = 'ended';
   endInfo = { kind, msg };
-  if (kind === 'win') { recordings[current] = liveRec; sfx.win(); } else sfx.fail();
+  if (document.pointerLockElement) document.exitPointerLock();
+  kind === 'win' ? sfx.win() : sfx.fail();
 }
-function validateAgent() {
-  recordings[current] = liveRec;
-  if (current < AGENTS.length - 1) { current++; prepareRun(); }
-  else { state = 'ended'; endInfo = { kind: 'incomplete', msg: 'Les trois agents sont enregistrés, mais la mission n’est pas accomplie.' }; sfx.fail(); }
-}
-function startReplay() {
-  const rec = recordings[current];
-  resetWorld(rec.seed, rec.assault);
-  actors = [];
-  for (let i = 0; i <= current; i++) if (recordings[i]) actors.push(makeGhost(i));
-  replayGo = rec.goTicks || [];
-  liveActor = null;
-  placeRig(0, 14, 0, 8, -0.6);
-  state = 'replay';
-}
-function resetAll() { recordings.fill(null); current = 0; prepareRun(); }
 
 // ---------------------------------------------------------------- simulation
 function alertAll() { if (alertTick === null) { alertTick = tick; sfx.alert(); } }
@@ -562,7 +725,9 @@ function alertRoom(x, z) {
 function killActor(a) {
   if (!a.alive) return;
   a.alive = false;
-  if (a.isLive) endRun('fail', `${AGENTS[a.i].name} a été abattu.`);
+  killLog.push([state, tick, 'agent' + a.i, a.x !== undefined ? [+a.x.toFixed(1), +a.z.toFixed(1)] : null]);
+  if (a.isLive) endRun('fail', `${AGENTS[a.i].name} (vous) a été abattu.`);
+  else if (actors.every((o) => !o.alive)) endRun('fail', 'Toute l’équipe est tombée.');
 }
 const killLog = [];
 function killEnemy(e) {
@@ -571,6 +736,7 @@ function killEnemy(e) {
   e.g.rotation.set(0, e.yaw, Math.PI / 2);
   e.g.position.y = 0.2;
   e.eyes.visible = false;
+  e.cone.visible = false;
   dim(e.g, 0.3);
 }
 function killHostage(msg) {
@@ -596,13 +762,13 @@ function fire(a) {
   if (hit === 'hostage') killHostage(`${AGENTS[a.i].name} a touché l’otage.`);
   else if (hit) killEnemy(hit);
 }
-// grenades flash : trajectoire simulée au pas fixe, donc identique pour les fantômes
+// grenades flash : trajectoire simulée au pas fixe, donc identique en rediffusion
 function spawnGrenade(arr) {
   const mesh = holo(new THREE.SphereGeometry(0.05, 8, 6), 0xffffff, 0.5);
   scene.add(mesh);
   grenades.push({ p: new V3(arr[0], arr[1], arr[2]), v: new V3(arr[3], arr[4], arr[5]), t: 0, rest: false, mesh });
 }
-const _step = new V3(), _n = new V3();
+const _step = new V3(), _n = new V3(), _eye = new V3();
 function updateGrenades() {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const g = grenades[i];
@@ -639,43 +805,103 @@ function updateGrenades() {
     }
   }
 }
+// trajectoire en cloche vers un point au sol
+function lobVelocity(from, tx, tz) {
+  const dx = tx - from.x, dz = tz - from.z, d = Math.hypot(dx, dz);
+  const T = Math.max(0.45, Math.min(1.1, d / 8));
+  return [dx / T, (0.2 - from.y + 0.5 * 9.8 * T * T) / T, dz / T];
+}
 function advanceGhost(a) {
   if (!a.alive) return;
-  const fr = a.rec.frames;
-  while (a.cursor < fr.length) {
-    const f = fr[a.cursor];
-    if (f.hold !== undefined) {
-      if (goCount >= f.hold) { a.cursor++; a.waiting = false; continue; }
-      a.waiting = true;
-      return;
-    }
-    applyFrame(a, f);
-    if (f.s) pendingShots.push(a);
-    if (f.fb) spawnGrenade(f.fb);
-    a.cursor++;
-    return;
-  }
+  const f = a.rec.frames[a.cursor];
+  if (!f) return;
+  applyFrame(a, f);
+  if (f.s) pendingShots.push(a);
+  if (f.fb) spawnGrenade(f.fb);
+  a.cursor++;
 }
 function sampleLive(a) {
   camera.getWorldPosition(a.head); camera.getWorldQuaternion(a.hq);
   playerGun.getWorldPosition(a.gun); playerGun.getWorldQuaternion(a.gq);
   if (!a.alive) return;
-  const shoot = shotQueued && !liveHolding;
-  const fb = liveHolding ? null : throwQueued;
+  const shoot = shotQueued, fb = throwQueued;
   shotQueued = false; throwQueued = null;
-  if (!liveHolding) {
-    const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), s: shoot ? 1 : 0 };
-    if (fb) f.fb = fb;
-    liveRec.frames.push(f);
-  }
+  const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), s: shoot ? 1 : 0 };
+  if (fb) f.fb = fb;
+  liveRec.frames.push(f);
   if (shoot) pendingShots.push(a);
   if (fb) spawnGrenade(fb);
 }
-const _eye = new V3();
+// ---- agent autonome : suit le plan, attend le GO, lance sa flash, tire sur ce qu'il voit
+function turnToward(a, yaw, pitch, rate) {
+  let d = Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw));
+  a.yaw += Math.max(-rate * DT, Math.min(rate * DT, d));
+  a.pitch += Math.max(-rate * DT, Math.min(rate * DT, pitch - a.pitch));
+  return Math.abs(d) + Math.abs(pitch - a.pitch);
+}
+function updateAI(a) {
+  if (!a.alive) return;
+  a.cooldown -= DT;
+  // 1. ennemi en vue ?
+  const fwdX = -Math.sin(a.yaw), fwdZ = -Math.cos(a.yaw);
+  let best = null, bestD = Infinity;
+  for (const e of liveEnemies()) {
+    const dx = e.x - a.x, dz = e.z - a.z, dist = Math.hypot(dx, dz);
+    if (dist > VIEW_DIST || dist >= bestD) continue;
+    const free = a.k >= a.pts.length;     // plan terminé : l'agent surveille tout autour de lui
+    if (!free && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
+    if (!hasLOS(a.head, _eye.set(e.x, 1.2, e.z))) continue;
+    best = e; bestD = dist;
+  }
+  if (best) {
+    if (best !== a.target) { a.target = best; a.seen = 0; }
+    a.seen += DT;
+    const want = Math.atan2(-(best.x - a.x), -(best.z - a.z));
+    const pitch = Math.atan2(1.1 - 1.6, bestD);
+    const err = turnToward(a, want, pitch, 8);
+    if (a.seen >= AI_REACT && a.cooldown <= 0 && err < 0.03) {
+      a.cooldown = AI_COOLDOWN;
+      aiPose(a);
+      pendingShots.push(a);
+    }
+    aiPose(a);
+    return;                              // on s'arrête pour tirer
+  }
+  a.target = null; a.seen = 0;
+  // 2. suivre le plan
+  const wp = a.pts[a.k];
+  if (!wp) { if (a.pts.length > 1 && a.pts[a.pts.length - 1].aim) faceAim(a, a.pts[a.pts.length - 1].aim); aiPose(a); return; }
+  if (a.pause > 0) { a.pause -= DT; if (wp.aim) faceAim(a, wp.aim); aiPose(a); return; }
+  const dx = wp.x - a.x, dz = wp.z - a.z, d = Math.hypot(dx, dz);
+  if (d > 0.04) {
+    const s = Math.min(d, AI_SPEED * DT);
+    a.x += (dx / d) * s; a.z += (dz / d) * s;
+    if (wp.aim) faceAim(a, wp.aim); else turnToward(a, Math.atan2(-dx, -dz), 0, 6);
+    aiPose(a);
+    return;
+  }
+  // arrivé au point
+  if (wp.aim) faceAim(a, wp.aim);
+  if (wp.hold && !wp._done) {
+    const need = a.holdsDone + 1;
+    if (goCount < need) { a.waiting = true; aiPose(a); return; }
+    a.waiting = false; a.holdsDone++;
+  }
+  if (wp.flash && !a.thrown && wp.aim) {
+    a.thrown = true;
+    aiPose(a);
+    spawnGrenade([a.head.x, 1.5, a.head.z, ...lobVelocity({ x: a.head.x, y: 1.5, z: a.head.z }, wp.aim[0], wp.aim[1])]);
+    a.pause = FLASH_FUSE + 0.1;          // on attend la détonation avant d'entrer
+    a.k++;
+    return;
+  }
+  a.k++;
+  aiPose(a);
+}
+function faceAim(a, aim) { turnToward(a, Math.atan2(-(aim[0] - a.x), -(aim[1] - a.z)), 0, 6); }
 function updateEnemies() {
   for (const e of enemies) {
-    // renforts : arrivent par une porte au hasard, quelques secondes après l'alerte
-    if (e.reinf && !e.active && assault && alertTick !== null && tick >= alertTick + e.delay) {
+    if (e.reinf && !e.active && alertTick !== null && tick >= alertTick + e.delay) {
       e.active = true; e.g.visible = true; e.rushing = true; e.alertTick = tick;
       if (!enemies.some((o) => o.reinf && o !== e && o.active)) sfx.reinf();
     }
@@ -710,7 +936,7 @@ function updateEnemies() {
     }
     e.cooldown -= DT;
     if (!best) { e.target = null; e.seen = 0; continue; }
-    if (best !== e.target) { e.target = best; e.seen = 0; }
+    if (best !== e.target) { e.target = best; e.seen = 0; e.need = e.alertTick === null ? SURPRISE : e.react; }
     e.seen += DT;
     if (e.alertTick === null) alertRoom(e.x, e.z);
     const want = Math.atan2(-(best.head.x - e.x), -(best.head.z - e.z));
@@ -718,7 +944,7 @@ function updateEnemies() {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     e.yaw += Math.max(-4 * DT, Math.min(4 * DT, diff));
     e.g.rotation.y = e.yaw;
-    if (e.seen >= e.react && e.cooldown <= 0 && Math.abs(diff) < 0.35) {
+    if (e.seen >= e.need && e.cooldown <= 0 && Math.abs(diff) < 0.35) {
       e.cooldown = ENEMY_COOLDOWN;
       tracer(_eye, best.head, 0xff3b3b);
       sfx.enemyShot();
@@ -731,10 +957,18 @@ function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door();
 const playing = () => state === 'running' || state === 'replay';
 function simStep() {
   tick++;
-  if (state === 'replay') goCount = replayGo.filter((t) => t <= tick).length;
+  if (replayGo.length) goCount = replayGo.filter((t) => t <= tick).length;
   pendingShots = [];
-  for (const a of actors) if (!a.isLive) advanceGhost(a);
+  for (const a of actors) if (a.kind === 'ghost') advanceGhost(a);
   if (liveActor) sampleLive(liveActor);
+  for (const a of actors) if (a.kind === 'ai') updateAI(a);
+  // GO automatique en mode observateur : quand toute l'équipe encore debout est en position
+  if (autoGo) {
+    const team = actors.filter((a) => a.alive && a.kind === 'ai');
+    const waiting = team.filter((a) => a.waiting);
+    const stillMoving = team.filter((a) => !a.waiting && a.pts.slice(a.k).some((w) => w.hold));
+    if (waiting.length && !stillMoving.length) goCount++;
+  }
   for (const d of doors) {
     if (d.open) continue;
     if (actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
@@ -751,13 +985,14 @@ function simStep() {
     killHostage('Le garde a exécuté l’otage : l’assaut a été trop lent.');
   }
   if (!playing()) return;
-  const pendingReinf = assault && enemies.some((e) => e.reinf && !e.active) && alertTick !== null;
-  if (liveEnemies().length === 0 && !pendingReinf && hostage.alive) endRun('win', `Otage libéré en ${(tick * DT).toFixed(1)} s.`);
-  else if (liveEnemies().length === 0 && hostage.alive && alertTick === null) endRun('win', `Otage libéré en ${(tick * DT).toFixed(1)} s.`);
-  else if (tick >= MAX_TICKS) endRun('fail', 'Temps écoulé.');
-  else if (state === 'replay' && actors.every((a) => !a.alive || a.cursor >= a.rec.frames.length) && tick > 60 && grenades.length === 0) {
-    endRun('fail', 'Fin de la rediffusion.');
+  const pendingReinf = enemies.some((e) => e.reinf && !e.active) && alertTick !== null;
+  if (!liveActor && state === 'running' || state === 'replay' && autoGo) {
+    const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length;
+    idleTicks = busy ? 0 : idleTicks + 1;
+    if (idleTicks > 240) return endRun('fail', `Le plan est terminé, mais il reste ${liveEnemies().length} ennemi(s).`);
   }
+  if (liveEnemies().length === 0 && hostage.alive && (!pendingReinf || alertTick === null)) endRun('win', `Otage libéré en ${(tick * DT).toFixed(1)} s.`);
+  else if (tick >= MAX_TICKS) endRun('fail', 'Temps écoulé.');
 }
 
 // ---------------------------------------------------------------- actions joueur
@@ -771,13 +1006,13 @@ function haptic(hand, strength, ms) {
   }
 }
 function tryShoot() {
-  if (liveHolding || !liveActor || !liveActor.alive) return;
+  if (!liveActor || !liveActor.alive) return;
   if (reloadT > 0 || ammo <= 0) { sfx.empty(); tryReload(); return; }
   ammo--;
   shotQueued = true;
-  if (ammo === 0) setTimeout(tryReload, 150);   // rechargement automatique à vide
   recoil = 1;
   haptic('right', 0.8, 60);
+  if (ammo === 0) setTimeout(tryReload, 150);   // rechargement automatique à vide
 }
 function tryReload() {
   if (state !== 'running' || reloadT > 0 || ammo === MAG) return;
@@ -785,47 +1020,68 @@ function tryReload() {
   sfx.reload();
 }
 function queueThrow(origin, vel) {
-  if (state !== 'running' || flashes <= 0 || liveHolding || !liveActor || !liveActor.alive) return;
+  if (state !== 'running' || flashes <= 0 || !liveActor || !liveActor.alive) return;
   flashes--;
   throwQueued = [origin.x, origin.y, origin.z, vel.x, vel.y, vel.z];
 }
 function act(action) {
   ensureAudio();
-  if (action === 'resetAll') { resetAll(); return; }
   switch (state) {
     case 'intro':
-      if (action === 'primary') { document.getElementById('intro').style.display = 'none'; prepareRun(); }
+      if (action === 'primary') { document.getElementById('intro').style.display = 'none'; enterPlan(); }
       break;
-    case 'ready':
-      if (action === 'primary') startRun();
+    case 'plan':
+      if (action === 'launch') launch();
       break;
     case 'running':
       if (action === 'primary') tryShoot();
       else if (action === 'reload') tryReload();
-      else if (action === 'goHold') act(liveHolding ? 'go' : 'hold');
-      else if (action === 'hold' && !liveHolding) { liveHolding = true; liveRec.frames.push({ hold: goCount + 1 }); sfx.hold(); }
-      else if (action === 'go') { goCount++; liveRec.goTicks.push(tick + 1); liveHolding = false; sfx.go(); }
-      else if (action === 'validate') validateAgent();
-      else if (action === 'redo') prepareRun();
+      else if (action === 'go' && liveActor) { goCount++; liveRec.goTicks.push(tick + 1); sfx.go(); }
+      else if (action === 'back') enterPlan();
       break;
     case 'ended':
-      if (action === 'redo') prepareRun();
-      else if (action === 'validate' && endInfo.kind === 'win') startReplay();
+      if (action === 'back') enterPlan();
+      else if (action === 'replay') startReplay();
       break;
     case 'replay':
     case 'replayEnd':
-      if (action === 'validate') startReplay();
-      else if (action === 'redo') prepareRun();
+      if (action === 'replay') startReplay();
+      else if (action === 'back') enterPlan();
       break;
   }
 }
 
 // ---------------------------------------------------------------- entrées bureau
 const keys = {};
+const mouseNDC = new THREE.Vector2(9, 9);
+const _ray = new THREE.Raycaster();
+function groundPoint(origin, dir) {
+  if (dir.y > -1e-3) return null;
+  const t = -origin.y / dir.y;
+  return origin.clone().addScaledVector(dir, t);
+}
+function updateDesktopReticle() {
+  if (state !== 'plan' || renderer.xr.isPresenting) return;
+  _ray.setFromCamera(mouseNDC, camera);
+  const p = groundPoint(_ray.ray.origin, _ray.ray.direction);
+  reticleValid = !!p;
+  if (p) reticlePos.copy(p);
+}
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.repeat) return;
-  const map = { KeyG: 'goHold', KeyH: 'goHold', KeyN: 'validate', KeyR: 'redo', Space: 'primary', Backspace: 'resetAll', KeyE: 'reload' };
+  if (state === 'plan') {
+    const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
+    if (k !== undefined) planSelect(k);
+    else if (e.code === 'Tab') { e.preventDefault(); planSelect(selected + 1); }
+    else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); act('launch'); }
+    else if (e.code === 'KeyG') planToggleHold();
+    else if (e.code === 'KeyF') planToggleFlash();
+    else if (e.code === 'Backspace') { e.preventDefault(); planUndo(); }
+    else if (e.code === 'Delete' || e.code === 'KeyC') planClear();
+    return;
+  }
+  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', Space: 'primary', Escape: 'back' };
   if (map[e.code]) { e.preventDefault(); act(map[e.code]); }
   if (e.code === 'KeyF') {
     const o = camera.getWorldPosition(new V3());
@@ -835,12 +1091,26 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => (keys[e.code] = false));
-renderer.domElement.addEventListener('mousedown', () => {
-  if (renderer.xr.isPresenting) return;
-  if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); if (state !== 'intro') return; }
-  act('primary');
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('mousemove', (e) => {
+  mouseNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
 });
-document.getElementById('intro').addEventListener('click', () => { renderer.domElement.requestPointerLock(); act('primary'); });
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (renderer.xr.isPresenting) return;
+  ensureAudio();
+  if (state === 'plan') {
+    updateDesktopReticle();
+    if (!reticleValid) return;
+    if (e.button === 0) planAdd(reticlePos.x, reticlePos.z);
+    else if (e.button === 2) planAim(reticlePos.x, reticlePos.z);
+    return;
+  }
+  if (state === 'running' && liveActor) {
+    if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); return; }
+    act('primary');
+  }
+});
+document.getElementById('intro').addEventListener('click', () => act('primary'));
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   rig.rotation.y -= e.movementX * 0.0022;
@@ -851,13 +1121,12 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 function canMove() {
-  return (state === 'ready' || state === 'running' || state === 'replay' || state === 'replayEnd')
-    && !(state === 'running' && liveHolding) && !(liveActor && !liveActor.alive);
+  return (state === 'running' && liveActor && liveActor.alive) || ((state === 'replay' || state === 'replayEnd' || (state === 'running' && !liveActor)));
 }
 const _h0 = new V3();
 function moveHead(dx, dz) {
   const h = camera.getWorldPosition(_h0);
-  const free = state === 'replay' || state === 'replayEnd' || rig.position.y > 1;
+  const free = !liveActor || state !== 'running';
   const [nx, nz] = free ? [h.x + dx, h.z + dz] : collide(h.x + dx, h.z + dz);
   rig.position.x += nx - h.x; rig.position.z += nz - h.z;
 }
@@ -868,15 +1137,13 @@ function desktopMove(dt) {
   if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1;
   if (keys.KeyA || keys.KeyQ || keys.ArrowLeft) s -= 1;
-  // C : s'accroupir (passer sous la ligne de vue derrière un meuble bas)
-  if (!renderer.xr.isPresenting) camera.position.y += ((keys.KeyC || keys.ControlLeft ? 0.95 : 1.65) - camera.position.y) * Math.min(1, dt * 12);
+  if (liveActor && state === 'running') camera.position.y += ((keys.KeyC || keys.ControlLeft ? 0.95 : 1.65) - camera.position.y) * Math.min(1, dt * 12);
   if (!f && !s) return;
-  const y = rig.rotation.y, sp = MOVE_SPEED * dt * (keys.ShiftLeft ? 0.5 : 1);
+  const y = rig.rotation.y, sp = MOVE_SPEED * dt * (keys.ShiftLeft ? 0.5 : 1) * (liveActor ? 1 : 3);
   moveHead((-Math.sin(y) * f + Math.cos(y) * s) * sp, (-Math.cos(y) * f - Math.sin(y) * s) * sp);
 }
 
 // ---------------------------------------------------------------- aide des manettes (VR)
-// Un petit schéma flotte au-dessus de chaque manette et rappelle l'action de chaque bouton.
 let helpVisible = true, lastHelpKey = '';
 function makeHelpPanel() {
   const c = document.createElement('canvas');
@@ -884,42 +1151,29 @@ function makeHelpPanel() {
   const tex = new THREE.CanvasTexture(c);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.077), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false }));
   m.renderOrder = 11;
-  m.position.set(0, 0.075, 0.03);   // juste au-dessus de la main
-  m.rotation.x = -0.75;             // incliné vers les yeux
+  m.position.set(0, 0.075, 0.03);
+  m.rotation.x = -0.75;
   m.userData = { c, tex };
   return m;
 }
 const helpPanels = { left: makeHelpPanel(), right: makeHelpPanel() };
 function helpLabels() {
-  const run = state === 'running';
-  const trig = state === 'ready' ? 'démarrer' : run ? 'tirer' : '—';
-  const xLbl = run ? (current < 2 ? 'agent suivant' : 'terminer')  : state === 'ended' && endInfo && endInfo.kind === 'win' ? 'rediffusion' : state.startsWith('replay') ? 'relancer' : '—';
-  const yLbl = state === 'replay' || state === 'replayEnd' ? 'retour au jeu' : state === 'intro' ? '—' : 'recommencer';
+  const L = (rows) => ({ title: 'MAIN GAUCHE', rows }), R = (rows) => ({ title: 'MAIN DROITE', rows });
+  const sel = selected > 2 ? 'observer' : AGENTS[selected].name;
+  if (state === 'plan') return {
+    left: L([['Gâchette', `agent suivant (${sel})`], ['X', selected > 2 ? 'lancer en observateur' : `lancer : jouer ${sel}`], ['Y', 'annuler le dernier point'], ['Y maintenu', 'effacer ce plan'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Gâchette', 'ajouter un point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
+  };
+  if (state === 'running' && liveActor) return {
+    left: L([['Stick', 'se déplacer'], ['Gâchette', `flash : serrer, lancer (${flashes})`], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Gâchette', 'tirer'], ['A', 'GO ! (l’équipe part)'], ['Grip', reloadT > 0 ? 'rechargement…' : `recharger (${ammo}/${MAG})`], ['Stick', 'tourner']]),
+  };
   return {
-    left: {
-      title: 'MAIN GAUCHE',
-      rows: [
-        ['Stick', 'se déplacer'],
-        ['Gâchette', run ? `flash : serrer, lancer (${flashes})` : '—'],
-        ['X', xLbl],
-        ['Y', yLbl],
-        ['Y maintenu', 'tout effacer'],
-        ['Clic stick', 'masquer l’aide'],
-      ],
-    },
-    right: {
-      title: 'MAIN DROITE',
-      rows: [
-        ['Gâchette', trig],
-        ['A', run ? (liveHolding ? 'GO ! (tout le monde part)' : 'en position (attendre)') : '—'],
-        ['Munitions', run ? (reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG} (auto à vide)`) : '—'],
-        ['Stick', 'tourner'],
-      ],
-    },
+    left: L([['Stick', 'se déplacer'], ['X', state === 'running' ? '—' : 'revoir l’assaut'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Stick', 'tourner']]),
   };
 }
 function drawControllerIcon(g, hand, x, y) {
-  // schéma de manette Quest : anneau, face, stick et deux boutons
   g.strokeStyle = '#22d3ee'; g.lineWidth = 4;
   g.beginPath(); g.ellipse(x, y, 62, 70, 0, 0, Math.PI * 2); g.stroke();
   g.fillStyle = 'rgba(34,211,238,0.12)'; g.fill();
@@ -989,11 +1243,14 @@ const controllers = [0, 1].map((i) => {
 renderer.xr.addEventListener('sessionstart', () => {
   ensureAudio();
   document.getElementById('intro').style.display = 'none';
-  if (state === 'intro') prepareRun(); else placeRig(...AGENTS[current].spawn, AGENTS[current].yaw);
+  setTimeout(() => { if (state === 'intro' || state === 'plan') enterPlan(); }, 300);
 });
-renderer.xr.addEventListener('sessionend', () => { gunToDesktop(); camera.position.set(0, 1.65, 0); });
+renderer.xr.addEventListener('sessionend', () => {
+  gunToDesktop(); camera.position.set(0, 1.65, 0);
+  if (state === 'plan') placePlanView();
+});
 let snapReady = true;
-const _fw = new V3();
+const _fw = new V3(), _cp = new V3(), _cd = new V3(), _cq = new THREE.Quaternion();
 function pollXR(dt) {
   if (!renderer.xr.isPresenting) return;
   const now = performance.now();
@@ -1005,9 +1262,22 @@ function pollXR(dt) {
     const edge = (i) => pressed(i) && !prev[i];
     const released = (i) => !pressed(i) && prev[i];
     if (c.userData.hand === 'right') {
-      if (edge(0)) act('primary');
-      if (edge(1)) act('reload');
-      if (edge(4)) act('goHold');
+      if (state === 'plan') {
+        // rayon de la manette droite sur la maquette
+        c.getWorldPosition(_cp); c.getWorldQuaternion(_cq);
+        _cd.set(0, 0, -1).applyQuaternion(_cq);
+        const p = groundPoint(_cp, _cd);
+        reticleValid = !!p;
+        if (p) reticlePos.copy(p);
+        if (edge(0) && reticleValid) planAdd(reticlePos.x, reticlePos.z);
+        if (edge(1) && reticleValid) planAim(reticlePos.x, reticlePos.z);
+        if (edge(4)) planToggleHold();
+        if (edge(5)) planToggleFlash();
+      } else {
+        if (edge(0)) act('primary');
+        if (edge(1)) act('reload');
+        if (edge(4)) act('go');
+      }
       const ax = gp.axes[2] || 0;
       if (Math.abs(ax) > 0.7 && snapReady) {
         snapReady = false;
@@ -1017,30 +1287,35 @@ function pollXR(dt) {
         rig.position.add(h0.sub(camera.getWorldPosition(new V3())));
       } else if (Math.abs(ax) < 0.3) snapReady = true;
     } else {
-      // historique de position de la main gauche pour la vitesse du lancer
       const p = c.getWorldPosition(new V3());
       c.userData.hist.push({ p, t: now });
       while (c.userData.hist.length > 8) c.userData.hist.shift();
-      if (edge(0) && state === 'running' && flashes > 0) heldFlash.visible = true;
-      if (released(0) && heldFlash.visible) {
-        heldFlash.visible = false;
-        const h = c.userData.hist, a = h[0], b = h[h.length - 1];
-        const secs = Math.max(0.016, (b.t - a.t) / 1000);
-        const vel = b.p.clone().sub(a.p).divideScalar(secs).multiplyScalar(1.4);
-        if (vel.length() > 14) vel.setLength(14);
-        queueThrow(p, vel);
+      if (state === 'plan') {
+        if (edge(0)) planSelect(selected + 1);
+        if (edge(4)) act('launch');
+        if (edge(5)) { c.userData.yDown = now; c.userData.yLong = false; }
+        if (pressed(5) && !c.userData.yLong && now - c.userData.yDown > 1200) { c.userData.yLong = true; planClear(); haptic('left', 1, 200); }
+        if (released(5) && !c.userData.yLong) planUndo();
+      } else {
+        if (edge(0) && state === 'running' && flashes > 0 && liveActor) heldFlash.visible = true;
+        if (released(0) && heldFlash.visible) {
+          heldFlash.visible = false;
+          const h = c.userData.hist, a = h[0], b = h[h.length - 1];
+          const secs = Math.max(0.016, (b.t - a.t) / 1000);
+          const vel = b.p.clone().sub(a.p).divideScalar(secs).multiplyScalar(1.4);
+          if (vel.length() > 14) vel.setLength(14);
+          queueThrow(p, vel);
+        }
+        if (edge(4)) act('replay');
+        if (edge(5)) act('back');
+        const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
+        if (canMove() && Math.hypot(x, y) > 0.15) {
+          camera.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
+          const sp = MOVE_SPEED * dt * (liveActor ? 1 : 3);
+          moveHead((_fw.x * -y + -_fw.z * x) * sp, (_fw.z * -y + _fw.x * x) * sp);
+        }
       }
-      if (edge(4)) act('validate');
-      if (edge(5)) { c.userData.yDown = now; c.userData.yLong = false; }
-      if (pressed(5) && !c.userData.yLong && now - c.userData.yDown > 1500) { c.userData.yLong = true; act('resetAll'); haptic('left', 1, 200); }
-      if (released(5) && !c.userData.yLong) act('redo');
       if (edge(3)) helpVisible = !helpVisible;
-      const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
-      if (canMove() && Math.hypot(x, y) > 0.15) {
-        camera.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
-        const sp = MOVE_SPEED * dt;
-        moveHead((_fw.x * -y + -_fw.z * x) * sp, (_fw.z * -y + _fw.x * x) * sp);
-      }
     }
     c.userData.prev = gp.buttons.map((bt) => bt.pressed);
   }
@@ -1060,42 +1335,39 @@ camera.add(vrHud);
 let lastHud = '';
 function hudLines() {
   const vr = renderer.xr.isPresenting;
-  const ag = AGENTS[current];
-  const k = vr
-    ? { shoot: 'Gâchette D', fl: 'Gâchette G', go: 'A', val: 'X', redo: 'Y', all: 'Y maintenu', start: 'Gâchette D' }
-    : { shoot: 'Clic', fl: 'F', go: 'G', val: 'N', redo: 'R', all: 'Retour arrière', start: 'Clic / Espace' };
-  const ghosts = AGENTS.slice(0, current).filter((_, i) => recordings[i]).map((a) => a.name).join(', ') || 'aucun';
-  const act = enemies.filter((e) => e.active);
-  const alive = act.filter((e) => e.alive).length;
+  const act_ = enemies.filter((e) => e.active);
+  const alive = act_.filter((e) => e.alive).length;
   const reinfIn = enemies.some((e) => e.reinf && e.active && e.alive);
   const guard = enemies.find((e) => e.guard);
   const alert = guard.alertTick !== null && hostage.alive && guard.alive
     ? `⚠ OTAGE EN DANGER : ${Math.max(0, EXEC_DELAY - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
     : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
+  const team = actors.filter((a) => a.kind === 'ai').map((a) => `${AGENTS[a.i].name}${!a.alive ? ' ✕' : a.waiting ? ' ⏸' : ''}`).join(' · ');
+  const sel = selected > 2 ? 'OBSERVATEUR' : AGENTS[selected].name.toUpperCase();
   switch (state) {
-    case 'intro': return ['BREACH', `${k.start} pour commencer`];
-    case 'ready': return [
-      `AGENT ${ag.name.toUpperCase()} (${current + 1}/3) — en position`,
-      `Fantômes : ${ghosts} · vue plan : murs transparents`,
-      current === ASSAULT_AGENT ? '⚠ ASSAUT FINAL : patrouilles décalées, renforts possibles' : 'Ennemis prévisibles : préparez le terrain',
-      `${k.start} : lancer l’enregistrement`,
-      `${k.redo} : recommencer · ${k.all} : tout effacer`,
+    case 'intro': return ['BREACH', 'Cliquez pour commencer'];
+    case 'plan': return [
+      `PLAN — agent : ${sel}${selected > 2 ? '' : ' (vous jouerez cet agent)'}`,
+      planMsgT > 0 ? planMsg : vr ? 'Gâchette D : point · Grip D : viser · A : attendre le GO · B : flash' : 'Clic : point de passage · clic droit : viser · G : attendre le GO · F : flash',
+      vr ? 'Gâchette G : agent suivant · Y : annuler (maintenu : effacer)' : '1 / 2 / 3 : agent · 4 : observer · ⌫ : annuler · C : effacer',
+      vr ? 'X : LANCER L’ASSAUT' : 'Entrée : LANCER L’ASSAUT',
     ];
-    case 'running': return [
-      `● REC ${ag.name} ${(tick * DT).toFixed(1)} s · Ennemis ${alive}/${act.length} · Go ${goCount}`,
-      liveHolding ? `⏸ EN POSITION — ${k.go} : GO !` : alert,
-      `Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`}${ammo === 0 && reloadT <= 0 ? ' — VIDE !' : ''} · Flash ${flashes}`,
-      `${k.shoot} tirer · ${k.fl} flash · ${k.go} ${liveHolding ? 'GO !' : 'en position'}`,
-      `${k.val} : ${current < 2 ? 'agent suivant' : 'terminer'} · ${k.redo} : recommencer${vr ? '' : ' · C : s’accroupir'}`,
-    ];
+    case 'running':
+      if (!liveActor) return [`▶ SIMULATION ${(tick * DT).toFixed(1)} s · Ennemis ${alive}/${act_.length}`, alert, team, vr ? 'Y : retour au plan' : 'R : retour au plan'];
+      return [
+        `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
+        alert,
+        `Équipe : ${team || '—'}`,
+        `Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`} · Flash ${flashes}`,
+        vr ? 'Gâchette D tirer · A GO · Gâchette G flash · Y plan' : `Clic tirer · G GO · F flash · C s’accroupir · R plan`,
+      ];
     case 'ended': return [
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
       endInfo.msg,
-      endInfo.kind === 'win' ? `${k.val} : revoir l’assaut · ${k.redo} : refaire ${ag.name}` : `${k.redo} : refaire ${ag.name}`,
-      `${k.all} : tout recommencer`,
+      vr ? 'X : revoir l’assaut · Y : retour au plan' : 'N : revoir l’assaut · R : retour au plan',
     ];
-    case 'replay': return [`▶ REDIFFUSION ${(tick * DT).toFixed(1)} s`, alert, `${k.val} : relancer · ${k.redo} : retour au jeu`];
-    case 'replayEnd': return [endInfo.kind === 'win' ? '✔ ' + endInfo.msg : endInfo.msg, `${k.val} : revoir · ${k.redo} : retour au jeu`];
+    case 'replay': return [`▶ REDIFFUSION ${(tick * DT).toFixed(1)} s`, alert, vr ? 'X : relancer · Y : retour au plan' : 'N : relancer · R : retour au plan'];
+    case 'replayEnd': return [endInfo.kind === 'win' ? '✔ ' + endInfo.msg : endInfo.msg, vr ? 'X : revoir · Y : retour au plan' : 'N : revoir · R : retour au plan'];
   }
   return [];
 }
@@ -1118,6 +1390,7 @@ function updateHud() {
 }
 function drawMap() {
   if (renderer.xr.isPresenting) return;
+  mapEl.style.display = state === 'plan' || state === 'intro' ? 'none' : 'block';
   const g = mapEl.getContext('2d');
   const W = mapEl.width, s = W / 26, tx = (x) => W / 2 + x * s, tz = (z) => W / 2 + z * s;
   g.clearRect(0, 0, W, W);
@@ -1126,29 +1399,24 @@ function drawMap() {
   g.fillStyle = '#22d3ee';
   for (const b of wallBoxes) g.fillRect(tx(b.minX), tz(b.minZ), (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
   for (const d of doors) { g.fillStyle = d.open ? '#4ade80' : '#fb923c'; g.fillRect(tx(d.box.minX), tz(d.box.minZ), (d.box.maxX - d.box.minX) * s + 1, (d.box.maxZ - d.box.minZ) * s + 1); }
-  if (state !== 'running') {   // pendant l'enregistrement, la carte ne montre plus les ennemis
+  // tracé du plan
+  if (lastRun) lastRun.plans.forEach((p, i) => {
+    g.strokeStyle = AGENTS[i].css + '88'; g.lineWidth = 1.5;
+    g.beginPath(); planPoints(i, lastRun.plans).forEach((q, k) => (k ? g.lineTo(tx(q.x), tz(q.z)) : g.moveTo(tx(q.x), tz(q.z)))); g.stroke();
+  });
+  if (state !== 'running' || !liveActor) {
     g.fillStyle = hostage.alive ? '#facc15' : '#555';
     g.beginPath(); g.arc(tx(hostage.pos.x), tz(hostage.pos.z), 4, 0, 7); g.fill();
     for (const e of enemies) {
       if (!e.active) continue;
-      g.strokeStyle = g.fillStyle = e.alive ? '#ef4444' : '#555';
+      g.fillStyle = e.alive ? '#ef4444' : '#555';
       g.beginPath(); g.arc(tx(e.x), tz(e.z), 4, 0, 7); g.fill();
-      if (e.alive) { g.beginPath(); g.moveTo(tx(e.x), tz(e.z)); g.lineTo(tx(e.x - Math.sin(e.yaw)), tz(e.z - Math.cos(e.yaw))); g.stroke(); }
-      if (e.pts) {
-        g.setLineDash([3, 3]); g.strokeStyle = '#ef444488';
-        g.beginPath(); e.pts.forEach((p, i) => (i ? g.lineTo(tx(p[0]), tz(p[1])) : g.moveTo(tx(p[0]), tz(p[1])))); g.closePath(); g.stroke();
-        g.setLineDash([]);
-      }
     }
   }
   for (const a of actors) {
     g.fillStyle = a.alive ? AGENTS[a.i].css : '#555';
     g.beginPath(); g.arc(tx(a.head.x), tz(a.head.z), 4, 0, 7); g.fill();
     g.font = 'bold 10px system-ui'; g.fillText(AGENTS[a.i].name[0], tx(a.head.x) + 5, tz(a.head.z) - 5);
-  }
-  if (!liveActor || state === 'ready') {
-    const h = camera.getWorldPosition(_tmp);
-    g.strokeStyle = '#fff'; g.beginPath(); g.arc(tx(h.x), tz(h.z), 4, 0, 7); g.stroke();
   }
 }
 
@@ -1159,6 +1427,8 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   pollXR(dt);
   desktopMove(dt);
+  updateDesktopReticle();
+  if (planMsgT > 0) planMsgT -= dt;
   if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) { reloadT = 0; ammo = MAG; } }
   recoil = Math.max(0, recoil - dt * 8);
   gunModel.position.z = recoil * 0.05;
@@ -1173,20 +1443,31 @@ renderer.setAnimationLoop(() => {
   for (const d of doors) d.pivot.rotation.y += ((d.open ? d.swing : 0) - d.pivot.rotation.y) * Math.min(1, dt * 10);
   updateFx(dt);
   scan.position.y = (clock.elapsedTime * 0.5) % WALL_H;
-  setXray(state !== 'running');
+  setXray(!(state === 'running' && liveActor));
+  for (const e of enemies) e.cone.visible = state === 'plan' && !e.pts && !e.reinf && e.alive;
+  reticle.visible = state === 'plan' && reticleValid;
+  if (reticle.visible) {
+    reticle.position.set(reticlePos.x, 0.1, reticlePos.z);
+    reticle.material.color.setHex(selected > 2 ? 0xffffff : AGENTS[selected].color);
+  }
   vrHud.visible = renderer.xr.isPresenting && state !== 'intro';
-  playerGun.visible = state !== 'replay' && state !== 'replayEnd';
+  const fps = state === 'running' && liveActor;
+  playerGun.visible = fps || (state === 'plan' && renderer.xr.isPresenting);
+  gunModel.visible = !!fps;
+  laser.visible = renderer.xr.isPresenting && (fps || state === 'plan');
   updateHud();
   updateHelp();
   drawMap();
   renderer.render(scene, camera);
 });
+rebuildPlanVisuals();
 
 // accès debug / tests
 window.__breach = {
-  act, recordings, enemies, killLog, hostage, rig, camera, doors,
+  act, enemies, hostage, rig, camera, doors, killLog,
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
-  get ammo() { return ammo; }, get endInfo() { return endInfo; }, setCurrent(i) { current = i; }, setReact(v) { reactBase = v; },
+  get ammo() { return ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
+  setReact(v) { reactBase = v; }, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
   help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
