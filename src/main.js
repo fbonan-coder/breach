@@ -424,32 +424,119 @@ const sfx = {
   bang: () => { noise(5000, 1.0, 0.5, 'highpass'); beep(3800, 0.9, 0.05, 'sine'); },
   reinf: () => { beep(520, 0.15, 0.2); setTimeout(() => beep(520, 0.15, 0.2), 200); setTimeout(() => beep(520, 0.15, 0.2), 400); },
   fail: () => beep(220, 0.4, 0.2),
+  ping: () => { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(rnd(2200, 3400), actx.currentTime); o.frequency.exponentialRampToValueAtTime(rnd(600, 900), actx.currentTime + 0.18); g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.2); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.2); },
+  thwack: () => { noise(700, 0.7, 0.12); beep(140, 0.12, 0.2, 'triangle'); },
+  whoosh: () => noise(1800, 0.25, 0.25, 'bandpass'),
+  hurt: () => { beep(160, 0.25, 0.25, 'sawtooth'); noise(400, 0.6, 0.15); },
   win: () => { beep(988, 0.1); setTimeout(() => beep(1319, 0.1), 110); setTimeout(() => beep(1976, 0.25), 220); },
 };
 
-// ---------------------------------------------------------------- effets
+// ---------------------------------------------------------------- effets (purement visuels : hasard libre)
 const fx = [];
+// f.update(f, k, dt) avec k qui va de 1 (début) à 0 (fin)
+function addFx(obj, T, update) { scene.add(obj); fx.push({ obj, t: T, T, update }); }
+function fadeAll(obj, op) { obj.traverse((o) => { if (o.material) o.material.opacity = op; }); }
 function tracer(a, b, color) {
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a.clone(), b.clone()]),
     new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
-  scene.add(line);
-  fx.push({ obj: line, t: 0.12, T: 0.12 });
+  addFx(line, 0.12, (f, k) => fadeAll(f.obj, k));
 }
 function flashBurst(p) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.position.copy(p);
-  scene.add(s);
-  fx.push({ obj: s, t: 0.5, T: 0.5, grow: FLASH_RADIUS * 0.6 });
+  addFx(s, 0.5, (f, k) => { f.obj.material.opacity = k * 0.8; f.obj.scale.setScalar(0.2 + (1 - k) * FLASH_RADIUS * 0.6); });
+  starBurst(p, 0xffffff, 26, 2.2, 0.45);
 }
+const rnd = (a, b) => a + Math.random() * (b - a);
+function randDir(around = null, spread = 1) {
+  const d = new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+  if (around) d.multiplyScalar(spread).add(around).normalize();
+  return d;
+}
+// étoile de traits qui jaillit (étincelles, éclair de bouche)
+function starBurst(p, color, n = 10, len = 0.35, T = 0.25, normal = null) {
+  const pts = [];
+  for (let i = 0; i < n; i++) { const d = randDir(normal, 0.9); pts.push(new V3(), d.multiplyScalar(len * rnd(0.4, 1))); }
+  const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
+  l.position.copy(p);
+  addFx(l, T, (f, k) => { f.obj.scale.setScalar(0.3 + (1 - k) * 1.2); f.obj.material.opacity = k; });
+}
+// anneau qui s'étend
+function ringPop(p, color, r = 0.3, T = 0.3, normal = null) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.copy(p);
+  if (normal) m.lookAt(_tmp.copy(p).add(normal)); else m.lookAt(camera.getWorldPosition(new V3()));
+  addFx(m, T, (f, k) => { f.obj.scale.setScalar(0.05 + (1 - k) * r); f.obj.material.opacity = k; });
+}
+// impact resté sur le mur (s'efface doucement)
+function wallMark(p, normal) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.025, 0.06, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  m.position.copy(p).addScaledVector(normal, 0.012);
+  m.lookAt(_tmp.copy(m.position).add(normal));
+  m.rotation.z = rnd(0, 6);
+  addFx(m, 5, (f, k) => { f.obj.material.opacity = Math.min(0.9, k * 3); });
+}
+// éclats vectoriels qui volent et retombent
+function shards(p, color, n = 8, speed = 3, T = 0.9) {
+  for (let i = 0; i < n; i++) {
+    const m = holo(new THREE.TetrahedronGeometry(rnd(0.04, 0.09)), color, 0.4);
+    m.position.copy(p);
+    const v = randDir().multiplyScalar(speed * rnd(0.5, 1)); v.y = Math.abs(v.y) + 1.2;
+    const spin = new V3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
+    addFx(m, T, (f, k, dt) => {
+      v.y -= 9.8 * dt;
+      f.obj.position.addScaledVector(v, dt);
+      if (f.obj.position.y < 0.03) { f.obj.position.y = 0.03; v.y = Math.abs(v.y) * 0.35; v.x *= 0.7; v.z *= 0.7; }
+      f.obj.rotation.x += spin.x * dt; f.obj.rotation.y += spin.y * dt; f.obj.rotation.z += spin.z * dt;
+      fadeAll(f.obj, Math.min(1, k * 2) * 0.9);
+    });
+  }
+}
+// onomatopée de BD
+const POPS = ['PAF !', 'BIM !', 'POW !', 'BAM !', 'ZAP !', 'BOUM !', 'TCHAK !'];
+function comicPop(p, color = '#ffe14d') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.translate(128, 64); g.rotate(rnd(-0.25, 0.25));
+  // bulle étoilée
+  g.beginPath();
+  for (let i = 0; i < 20; i++) { const r = i % 2 ? 44 : 62, a = (i / 20) * Math.PI * 2; g.lineTo(Math.cos(a) * r * 1.8, Math.sin(a) * r * 0.9); }
+  g.closePath(); g.fillStyle = 'rgba(255,60,90,0.9)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+  g.font = 'bold 50px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 8; g.strokeStyle = '#1a0610'; g.strokeText(POPS[(Math.random() * POPS.length) | 0], 0, 3);
+  g.fillStyle = color; g.fillText(POPS[(Math.random() * POPS.length) | 0], 0, 3);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp.position.copy(p).add(new V3(0, 0.4, 0));
+  sp.renderOrder = 20;
+  addFx(sp, 0.7, (f, k) => {
+    const t = 1 - k, sc = t < 0.15 ? t / 0.15 * 1.2 : 1.2 - (t - 0.15) * 0.3;
+    f.obj.scale.set(0.9 * sc, 0.45 * sc, 1);
+    f.obj.position.y += 0.004;
+    f.obj.material.opacity = Math.min(1, k * 3);
+  });
+}
+// voile rouge quand vous êtes touché
+const hurtVeil = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false }));
+hurtVeil.renderOrder = 30;
+camera.add(hurtVeil);
+let hurtT = 0;
 function updateFx(dt) {
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t -= dt;
     const k = Math.max(0, f.t / f.T);
-    f.obj.material.opacity = k * (f.grow ? 0.8 : 1);
-    if (f.grow) f.obj.scale.setScalar(0.2 + (1 - k) * f.grow);
-    if (f.t <= 0) { scene.remove(f.obj); f.obj.geometry.dispose(); fx.splice(i, 1); }
+    f.update(f, k, dt);
+    if (f.t <= 0) {
+      scene.remove(f.obj);
+      f.obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+      fx.splice(i, 1);
+    }
   }
+  hurtT = Math.max(0, hurtT - dt);
+  hurtVeil.visible = renderer.xr.isPresenting;
+  hurtVeil.material.opacity = hurtT * 0.7;
+  document.getElementById('hurt').style.opacity = hurtT * 1.6;
 }
 function clearFx() { for (const f of fx) scene.remove(f.obj); fx.length = 0; }
 
@@ -816,6 +903,7 @@ function resetWorld(seed) {
   hostage.alive = true; hostage.g.rotation.set(0, Math.PI * 0.8, 0); hostage.g.position.y = 0; dim(hostage.g, 1);
   for (const g of grenades) scene.remove(g.mesh);
   grenades.length = 0;
+  clearBullets();
   goCount = 0; tick = 0; idleTicks = 0; alertTick = null; endInfo = null; pendingShots = []; shotQueued = false; throwQueued = null;
   clearFx();
   ghostVisuals.forEach((v) => { v.group.visible = false; resetTrail(v); });
@@ -824,7 +912,7 @@ function resetWorld(seed) {
 
 // ---- acteurs : 'live' (vous), 'ai' (exécute le plan), 'ghost' (votre passage rejoué)
 function baseActor(i, kind) {
-  return { i, kind, isLive: kind === 'live', alive: true, waiting: false, aimHead: true,
+  return { i, kind, hp: kind === 'ai' ? 2 : 3, isLive: kind === 'live', alive: true, waiting: false, aimHead: true,
     head: new V3(), hq: new THREE.Quaternion(), gun: new V3(), gq: new THREE.Quaternion() };
 }
 const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _off = new V3();
@@ -918,6 +1006,7 @@ function startSim(run, isReplay) {
 }
 function startReplay() { if (lastRun) startSim(lastRun, true); }
 function endRun(kind, msg) {
+  clearBullets();
   if (state === 'replay') { state = 'replayEnd'; endInfo = { kind, msg }; kind === 'win' ? sfx.win() : sfx.fail(); return; }
   if (state !== 'running') return;
   state = 'ended';
@@ -944,9 +1033,16 @@ function killActor(a) {
   else if (actors.every((o) => !o.alive)) endRun('fail', 'Toute l’équipe est tombée.');
 }
 const killLog = [];
-function killEnemy(e) {
+function killEnemy(e, at = null, dir = null) {
   killLog.push([state, tick, enemies.indexOf(e)]);
   e.alive = false;
+  const p = at || new V3(e.x, 1.2, e.z);
+  shards(p, RED, 12, 3.5, 1.0);
+  starBurst(p, 0xff5070, 14, 0.5, 0.25);
+  ringPop(p, 0xff5070, 0.6, 0.3);
+  comicPop(p);
+  sfx.thwack();
+  if (dir) { e.g.position.x += dir.x * 0.25; e.g.position.z += dir.z * 0.25; }
   e.g.rotation.set(0, e.yaw, Math.PI / 2);
   e.g.position.y = 0.2;
   e.eyes.visible = false;
@@ -963,18 +1059,87 @@ function killHostage(msg) {
 }
 const liveEnemies = () => enemies.filter((e) => e.active && e.alive);
 const _o = new V3(), _d = new V3();
+// ---- balles : de vrais projectiles simulés au pas fixe (donc rejouables à l'identique)
+const BULLET_AGENT = 38, BULLET_ENEMY = 11;          // m/s : les balles ennemies sont lentes, on peut les esquiver
+const bullets = [];
+function bulletMesh(color, len, headR) {
+  const g = new THREE.Group();
+  const streak = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(0, 0, 0), new V3(0, 0, len)]),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(headR * 2.4, 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(streak, head, glow);
+  return g;
+}
+function spawnBullet(origin, dir, speed, team, shooter, color) {
+  const mesh = bulletMesh(color, team === 'enemy' ? 0.7 : 1.2, team === 'enemy' ? 0.045 : 0.025);
+  mesh.position.copy(origin);
+  mesh.lookAt(_tmp.copy(origin).sub(dir));          // la traînée part vers l'arrière
+  scene.add(mesh);
+  bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false });
+}
+function clearBullets() { for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; }
 function fire(a) {
   if (a.aimHead) { _o.copy(a.head); _d.set(0, 0, -1).applyQuaternion(a.hq); }
   else { _o.copy(a.gun); _d.set(0, 0, -1).applyQuaternion(a.gq); }
-  let best = wallDist(_o, _d, 40), hit = null;
-  for (const e of liveEnemies()) { const t = rayEnemy(_o, _d, e); if (t < best) { best = t; hit = e; } }
-  if (hostage.alive) { const t = rayHostage(_o, _d); if (t < best) { best = t; hit = 'hostage'; } }
-  tracer(a.gun, _tmp.copy(_o).addScaledVector(_d, best), AGENTS[a.i].color);
+  spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
+  starBurst(_tmp.copy(a.gun).addScaledVector(_d, 0.3), 0xfff2b0, 7, 0.18, 0.07, _d);
   sfx.shot();
   alertRoom(_o.x, _o.z);
-  alertRoom(_tmp.x, _tmp.z);
-  if (hit === 'hostage') killHostage(`${AGENTS[a.i].name} a touché l’otage.`);
-  else if (hit) killEnemy(hit);
+}
+function damageActor(a) {
+  if (!a.alive) return;
+  a.hp--;
+  if (!a.isLive) shards(a.head.clone().setY(a.head.y - 0.3), AGENTS[a.i].color, 6, 2.5, 0.7);
+  if (a.isLive || a.kind === 'ghost' && state === 'replay') { if (a.isLive) { hurtT = 0.45; haptic('left', 1, 120); haptic('right', 1, 120); } sfx.hurt(); }
+  if (a.hp <= 0) killActor(a);
+}
+const _bd = new V3();
+function updateBullets() {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    const len = b.v.length() * DT;
+    _bd.copy(b.v).normalize();
+    let best = len, hit = null, normal = null;
+    const wh = wallHit(b.p, _bd, len);
+    if (wh) { best = wh.distance; hit = 'wall'; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
+    if (b.team === 'agent') {
+      for (const e of liveEnemies()) { const t = rayEnemy(b.p, _bd, e); if (t < best) { best = t; hit = e; } }
+      if (hostage.alive) { const t = rayHostage(b.p, _bd); if (t < best) { best = t; hit = 'hostage'; } }
+    } else {
+      for (const a of actors) {
+        if (!a.alive) continue;
+        const t = Math.min(raySphere(b.p, _bd, a.head.x, a.head.y, a.head.z, 0.16), raySphere(b.p, _bd, a.head.x, a.head.y - 0.45, a.head.z, 0.24));
+        if (t < best) { best = t; hit = a; }
+        // frôlé : sifflement
+        if (a.isLive && !b.whooshed && a.head.distanceTo(b.p) < 0.9) { b.whooshed = true; sfx.whoosh(); }
+      }
+    }
+    if (!hit) {
+      b.p.addScaledVector(_bd, len);
+      b.mesh.position.copy(b.p);
+      b.life -= DT;
+      if (b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
+      continue;
+    }
+    const at = b.p.clone().addScaledVector(_bd, best);
+    scene.remove(b.mesh); bullets.splice(i, 1);
+    if (hit === 'wall') {
+      starBurst(at, b.team === 'enemy' ? 0xff7a4d : 0xffe08a, 9, 0.3, 0.22, normal);
+      ringPop(at, 0xffd27a, 0.25, 0.2, normal);
+      wallMark(at, normal);
+      if (Math.random() < 0.5) sfx.ping();
+      if (b.team === 'agent') alertRoom(at.x, at.z);
+    } else if (hit === 'hostage') {
+      killHostage(`${AGENTS[b.shooter.i].name} a touché l’otage.`);
+    } else if (b.team === 'agent') {
+      alertRoom(at.x, at.z);
+      killEnemy(hit, at, _bd);
+    } else {
+      starBurst(at, 0xff4060, 10, 0.3, 0.2);
+      damageActor(hit);
+    }
+  }
 }
 // grenades flash : trajectoire simulée au pas fixe, donc identique en rediffusion
 function spawnGrenade(arr) {
@@ -1152,7 +1317,7 @@ function updateEnemies() {
     if (!best) { e.target = null; e.seen = 0; continue; }
     if (best !== e.target) { e.target = best; e.seen = 0; e.need = e.alertTick === null ? L.surprise : e.react; }
     e.seen += DT;
-    if (e.alertTick === null) alertRoom(e.x, e.z);
+    if (e.alertTick === null) alertEnemy(e);   // le guetteur seul est alerté ; la pièce l'est au premier coup de feu
     const want = Math.atan2(-(best.head.x - e.x), -(best.head.z - e.z));
     let diff = want - e.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1160,10 +1325,12 @@ function updateEnemies() {
     e.g.rotation.y = e.yaw;
     if (e.seen >= e.need && e.cooldown <= 0 && Math.abs(diff) < 0.35) {
       e.cooldown = ENEMY_COOLDOWN;
-      tracer(_eye, best.head, 0xff3b3b);
+      const muzzle = new V3(e.x, 1.3, e.z).add(new V3(0.18, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
+      const aimAt = new V3(best.head.x, best.head.y - 0.35, best.head.z);
+      spawnBullet(muzzle, aimAt.sub(muzzle).normalize(), BULLET_ENEMY, 'enemy', e, 0xff3355);
+      starBurst(muzzle, 0xff9a6a, 7, 0.2, 0.08);
       sfx.enemyShot();
       alertRoom(e.x, e.z);
-      killActor(best);
     }
   }
 }
@@ -1188,6 +1355,7 @@ function simStep() {
     if (actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
   }
   for (const a of pendingShots) if (a.alive) fire(a);
+  updateBullets();
   if (!playing()) return;
   updateGrenades();
   updateEnemies();
@@ -1577,7 +1745,7 @@ function hudLines() {
         `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
         alert,
         `Équipe : ${team || '—'}`,
-        `Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`} · Flash ${flashes}`,
+        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions ${reloadT > 0 ? 'rechargement…' : `${ammo}/${MAG}`} · Flash ${flashes}`,
         vr ? 'Gâchette D tirer · A GO · Gâchette G flash · Y plan' : `Clic tirer · G GO · F flash · C s’accroupir · R plan`,
       ];
     case 'ended': return [

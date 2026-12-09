@@ -11,6 +11,7 @@
   #hud .w{color:#ff6b6b;font-weight:600}
   #map{position:fixed;right:16px;top:16px;border-radius:10px;pointer-events:none}
   #panel{position:fixed;right:16px;top:16px;width:min(380px,32vw);height:auto;display:none;cursor:pointer;z-index:3}
+  #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,40,0) 40%,rgba(255,0,40,0.75) 100%);z-index:2}
   #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#fff;opacity:.7;pointer-events:none}
   #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,16,.88);z-index:5;cursor:pointer}
   #intro .card{max-width:640px;padding:28px 32px;background:#111827;border:1px solid #2a3446;border-radius:16px;line-height:1.55}
@@ -30,6 +31,7 @@
   <p><b>Quest :</b> la maquette apparaît sur une table devant vous, le tableau de mission à sa gauche : pointez-le avec la manette droite et appuyez sur la gâchette pour choisir un agent, l'agent joué ou lancer l'assaut. L'aide des boutons s'affiche au-dessus des manettes.</p>
   <p class="go">Cliquez pour jouer à l'écran, ou « ENTER VR » dans le casque.</p>
 </div></div>
+<div id="hurt"></div>
 <div id="hud"></div>
 <canvas id="map" width="220" height="220"></canvas>
 <div id="cross">+</div>
