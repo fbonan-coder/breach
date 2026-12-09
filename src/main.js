@@ -278,6 +278,10 @@ laser.rotation.x = Math.PI / 2; laser.position.z = -3.2;
 playerGun.add(laser);
 function gunToDesktop() { camera.add(playerGun); playerGun.position.set(0.16, -0.16, -0.32); playerGun.rotation.set(0, 0, 0); laser.visible = false; }
 gunToDesktop();
+const aimDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+aimDot.renderOrder = 15; aimDot.visible = false;
+playerGun.add(aimDot);
+const _lo = new V3(), _ld = new V3(), _lq = new THREE.Quaternion();
 // grenade tenue en main gauche (VR)
 const heldFlash = holo(new THREE.SphereGeometry(0.045, 8, 6), 0xffffff, 0.4);
 heldFlash.visible = false;
@@ -993,6 +997,7 @@ function startSim(run, isReplay) {
         liveRec = { frames: [], goTicks: [], aimHead: !renderer.xr.isPresenting };
         run.rec = liveRec;
         liveActor = baseActor(i, 'live');
+        liveActor.aimHead = liveRec.aimHead;   // en VR on tire depuis l'arme, pas depuis le regard
         actors.push(liveActor);
       }
     } else actors.push(makeAI(i, run.plans));
@@ -1846,6 +1851,16 @@ renderer.setAnimationLoop(() => {
   playerGun.visible = fps || (state === 'plan' && renderer.xr.isPresenting);
   gunModel.visible = !!fps;
   laser.visible = renderer.xr.isPresenting && (fps || state === 'plan');
+  // en VR, le laser s'arrête sur ce qu'il touche, avec un point de visée
+  if (laser.visible && fps) {
+    playerGun.getWorldPosition(_lo); playerGun.getWorldQuaternion(_lq);
+    _ld.set(0, 0, -1).applyQuaternion(_lq);
+    let dist = wallDist(_lo, _ld, 30), onEnemy = false;
+    for (const e of liveEnemies()) { const t = rayEnemy(_lo, _ld, e); if (t < dist) { dist = t; onEnemy = true; } }
+    laser.scale.y = dist / 6; laser.position.z = -dist / 2;
+    aimDot.visible = true; aimDot.position.set(0, 0, -dist + 0.02);
+    aimDot.material.color.setHex(onEnemy ? 0xff3355 : 0xffffff);
+  } else { laser.scale.y = 1; laser.position.z = -3.2; aimDot.visible = false; }
   updateHud();
   updateHelp();
   drawMap();
