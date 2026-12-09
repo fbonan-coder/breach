@@ -6,8 +6,8 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 // ---------------------------------------------------------------- constantes
 const DT = 1 / 60;                 // pas de simulation fixe (déterminisme des fantômes)
 const MAX_TICKS = 60 * 150;
-const EXEC_DELAY = 3.0;            // secondes entre la première alerte et l'exécution de l'otage
-const REACT = 0.65;                // temps de réaction d'un ennemi qui vous voit
+const EXEC_DELAY = 5.0;            // secondes entre l'alerte du garde et l'exécution de l'otage
+const REACT = 0.8;                 // temps de réaction d'un ennemi qui vous voit
 const ENEMY_COOLDOWN = 0.9;
 const VIEW_DIST = 20;
 const FOV_COS = Math.cos(THREE.MathUtils.degToRad(60));
@@ -454,7 +454,7 @@ function resetWorld(seed, isAssault) {
   for (const d of doors) { d.open = false; d.pivot.rotation.y = 0; dim(d.mesh, 1); }
   applyLook();
   for (const e of enemies) {
-    e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0;
+    e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0; e.alertTick = null;
     // imprévu de l'assaut final : réflexes variables, patrouilles décalées
     e.react = reactBase + (assault ? (rng() - 0.5) * 0.3 : 0);
     if (e.reinf) {
@@ -551,6 +551,14 @@ function resetAll() { recordings.fill(null); current = 0; prepareRun(); }
 
 // ---------------------------------------------------------------- simulation
 function alertAll() { if (alertTick === null) { alertTick = tick; sfx.alert(); } }
+// L'alerte se propage par pièce : un coup de feu à l'est n'alerte pas le garde à l'ouest.
+const roomOf = (x, z) => (Math.abs(z) > 6 || Math.abs(x) > 8 ? -1 : x < -2 ? 0 : x < 3 ? 1 : 2);
+function alertEnemy(e) { if (e.alertTick === null) e.alertTick = tick; alertAll(); }
+function alertRoom(x, z) {
+  const r = roomOf(x, z);
+  if (r < 0) return;
+  for (const e of liveEnemies()) if (roomOf(e.x, e.z) === r) alertEnemy(e);
+}
 function killActor(a) {
   if (!a.alive) return;
   a.alive = false;
@@ -583,7 +591,8 @@ function fire(a) {
   if (hostage.alive) { const t = rayHostage(_o, _d); if (t < best) { best = t; hit = 'hostage'; } }
   tracer(a.gun, _tmp.copy(_o).addScaledVector(_d, best), AGENTS[a.i].color);
   sfx.shot();
-  alertAll();
+  alertRoom(_o.x, _o.z);
+  alertRoom(_tmp.x, _tmp.z);
   if (hit === 'hostage') killHostage(`${AGENTS[a.i].name} a touché l’otage.`);
   else if (hit) killEnemy(hit);
 }
@@ -624,7 +633,7 @@ function updateGrenades() {
       }
       flashBurst(g.p);
       sfx.bang();
-      alertAll();
+      alertRoom(g.p.x, g.p.z);
       scene.remove(g.mesh);
       grenades.splice(i, 1);
     }
@@ -667,7 +676,7 @@ function updateEnemies() {
   for (const e of enemies) {
     // renforts : arrivent par une porte au hasard, quelques secondes après l'alerte
     if (e.reinf && !e.active && assault && alertTick !== null && tick >= alertTick + e.delay) {
-      e.active = true; e.g.visible = true; e.rushing = true;
+      e.active = true; e.g.visible = true; e.rushing = true; e.alertTick = tick;
       if (!enemies.some((o) => o.reinf && o !== e && o.active)) sfx.reinf();
     }
     if (!e.active || !e.alive) continue;
@@ -677,7 +686,7 @@ function updateEnemies() {
       else { const s = Math.min(d, 3.2 * DT); e.x += (dx / d) * s; e.z += (dz / d) * s; }
       if (!e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) openDoor(e.door);
       e.g.position.set(e.x, 0, e.z);
-    } else if (e.pts && alertTick === null) {
+    } else if (e.pts && e.alertTick === null) {
       [e.x, e.z, e.yaw] = patrolPos(e, tick * DT);
       e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
     }
@@ -695,7 +704,7 @@ function updateEnemies() {
       const dx = a.head.x - e.x, dz = a.head.z - e.z;
       const dist = Math.hypot(dx, dz);
       if (dist > VIEW_DIST || dist >= bestD) continue;
-      if (alertTick === null && (dx * fwdX + dz * fwdZ) / dist < FOV_COS) continue;
+      if (e.alertTick === null && (dx * fwdX + dz * fwdZ) / dist < FOV_COS) continue;
       if (!hasLOS(_eye, a.head)) continue;
       best = a; bestD = dist;
     }
@@ -703,7 +712,7 @@ function updateEnemies() {
     if (!best) { e.target = null; e.seen = 0; continue; }
     if (best !== e.target) { e.target = best; e.seen = 0; }
     e.seen += DT;
-    alertAll();
+    if (e.alertTick === null) alertRoom(e.x, e.z);
     const want = Math.atan2(-(best.head.x - e.x), -(best.head.z - e.z));
     let diff = want - e.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -713,11 +722,12 @@ function updateEnemies() {
       e.cooldown = ENEMY_COOLDOWN;
       tracer(_eye, best.head, 0xff3b3b);
       sfx.enemyShot();
+      alertRoom(e.x, e.z);
       killActor(best);
     }
   }
 }
-function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(); alertAll(); }
+function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(); }
 const playing = () => state === 'running' || state === 'replay';
 function simStep() {
   tick++;
@@ -735,7 +745,7 @@ function simStep() {
   updateEnemies();
   if (!playing()) return;
   const guard = enemies.find((e) => e.guard);
-  if (alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - alertTick) * DT >= EXEC_DELAY) {
+  if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - guard.alertTick) * DT >= EXEC_DELAY) {
     tracer(new V3(guard.x, 1.3, guard.z), new V3(hostage.pos.x, 0.9, hostage.pos.z), 0xff3b3b);
     sfx.enemyShot();
     killHostage('Le garde a exécuté l’otage : l’assaut a été trop lent.');
@@ -963,8 +973,8 @@ function hudLines() {
   const alive = act.filter((e) => e.alive).length;
   const reinfIn = enemies.some((e) => e.reinf && e.active && e.alive);
   const guard = enemies.find((e) => e.guard);
-  const alert = alertTick !== null && hostage.alive && guard.alive
-    ? `⚠ OTAGE EN DANGER : ${Math.max(0, EXEC_DELAY - (tick - alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
+  const alert = guard.alertTick !== null && hostage.alive && guard.alive
+    ? `⚠ OTAGE EN DANGER : ${Math.max(0, EXEC_DELAY - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
     : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
   switch (state) {
     case 'intro': return ['BREACH', `${k.start} pour commencer`];
