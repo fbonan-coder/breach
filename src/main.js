@@ -256,10 +256,21 @@ function buildLevelGeometry() {
     pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, 0, d.along === 'x' ? d.z : d.z - 0.5);
     pivot.add(mesh);
     levelGroup.add(pivot);
+    // battant ouvert : un collisionneur invisible fixé en position ouverte (l'animation reste visuelle,
+    // la simulation voit tout de suite la porte ouverte, ce qui garde la rediffusion exacte)
+    const openPivot = pivot.clone(false);
+    openPivot.rotation.y = d.swing;
+    const openMesh = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ visible: false }));
+    openMesh.position.copy(mesh.position);
+    openPivot.add(openMesh);
+    levelGroup.add(openPivot);
+    openPivot.updateMatrixWorld(true);
+    const ob = new THREE.Box3().setFromObject(openMesh);
+    const openBox = { minX: ob.min.x, maxX: ob.max.x, minZ: ob.min.z, maxZ: ob.max.z };
     const box = d.along === 'x'
       ? { minX: d.x - 0.5, maxX: d.x + 0.5, minZ: d.z - 0.05, maxZ: d.z + 0.05 }
       : { minX: d.x - 0.05, maxX: d.x + 0.05, minZ: d.z - 0.5, maxZ: d.z + 0.5 };
-    return { ...d, pivot, mesh, box, open: false };
+    return { ...d, pivot, mesh, box, openMesh, openBox, open: false };
   });
   // décor destructible : caisses (3 balles) et barils explosifs (1 balle)
   props = (L.props || []).map((d) => {
@@ -724,7 +735,7 @@ function clearFx() { for (const f of fx) scene.remove(f.obj); fx.length = 0; }
 
 // ---------------------------------------------------------------- géométrie de jeu
 const raycaster = new THREE.Raycaster();
-function blockers() { return wallMeshes.concat(props.filter((p) => p.alive).map((p) => p.mesh), doors.filter((d) => !d.open).map((d) => d.mesh)); }
+function blockers() { return wallMeshes.concat(props.filter((p) => p.alive).map((p) => p.mesh), doors.map((d) => (d.open ? d.openMesh : d.mesh))); }
 function wallHit(o, d, far) {
   raycaster.set(o, d); raycaster.far = far;
   return raycaster.intersectObjects(blockers(), false)[0] || null;
@@ -755,7 +766,7 @@ function hasLOS(from, to) {
   _dir.divideScalar(dist);
   return wallDist(from, _dir, dist) >= dist - 0.05;
 }
-function solidBoxes() { return wallBoxes.concat(props.filter((p) => p.alive).map((p) => p.box), doors.filter((d) => !d.open).map((d) => d.box)); }
+function solidBoxes() { return wallBoxes.concat(props.filter((p) => p.alive).map((p) => p.box), doors.map((d) => (d.open ? d.openBox : d.box))); }
 function collide(x, z, r = 0.25) {
   for (const b of solidBoxes()) {
     const cx = Math.max(b.minX, Math.min(x, b.maxX));
@@ -2181,7 +2192,7 @@ window.__breach = {
   act, hostage, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get props() { return props; },
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
-  setReact(v) { reactOverride = v; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
+  setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
   help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
