@@ -6,59 +6,118 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 // ---------------------------------------------------------------- constantes
 const DT = 1 / 60;                 // pas de simulation fixe (déterminisme des fantômes)
 const MAX_TICKS = 60 * 150;
-const EXEC_DELAY = 8.0;            // secondes entre l'alerte du garde et l'exécution de l'otage
-const REACT = 0.8;                 // temps de réaction d'un ennemi qui vous voit
 const ENEMY_COOLDOWN = 0.9;
 const VIEW_DIST = 20;
 const FOV_COS = Math.cos(THREE.MathUtils.degToRad(60));
 const MOVE_SPEED = 2.4;
 const DOOR_RADIUS = 0.75;
 const MAG = 8, RELOAD_TIME = 1.2, FLASHES = 1;
-const SURPRISE = 1.2;              // un ennemi pris par surprise met plus de temps à réagir
 const FLASH_FUSE = 1.0, FLASH_RADIUS = 7, STUN = 3.5;
 const AI_REACT = 0.35, AI_COOLDOWN = 0.3, AI_SPEED = 2.0, AI_FOV_COS = Math.cos(THREE.MathUtils.degToRad(75));
 const PLAN_SCALE = 14;             // en VR, la maquette est vue 14 fois plus petite
 
 const AGENTS = [
-  { name: 'Alpha', color: 0x3b82f6, css: '#3b82f6', spawn: [-5, -8.5], yaw: Math.PI },
-  { name: 'Bravo', color: 0x22c55e, css: '#22c55e', spawn: [0.5, 8.5], yaw: 0 },
-  { name: 'Charlie', color: 0xf59e0b, css: '#f59e0b', spawn: [10.5, 0], yaw: Math.PI / 2 },
+  { name: 'Alpha', color: 0x3b82f6, css: '#3b82f6', spawn: [0, 0], yaw: 0 },
+  { name: 'Bravo', color: 0x22c55e, css: '#22c55e', spawn: [0, 0], yaw: 0 },
+  { name: 'Charlie', color: 0xf59e0b, css: '#f59e0b', spawn: [0, 0], yaw: 0 },
 ];
 
-// Bâtiment 16 × 12 m, trois pièces : Ouest (otage) | Centre | Est
+// ---------------------------------------------------------------- niveaux
 const WALL_H = 2.7, WT = 0.2;
 const seg = (x1, z1, x2, z2) => [(x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + WT, Math.abs(z2 - z1) + WT, WALL_H];
-const WALLS = [
-  seg(-8, -6, -5.5, -6), seg(-4.5, -6, 8, -6),      // nord (porte x=-5)
-  seg(-8, 6, 0, 6), seg(1, 6, 8, 6),                // sud (porte x=0.5)
-  seg(-8, -6, -8, 6),                               // ouest
-  seg(8, -6, 8, -0.5), seg(8, 0.5, 8, 6),           // est (porte z=0)
-  seg(-2, -6, -2, 1), seg(-2, 2, -2, 6),            // cloison Ouest/Centre (passage z 1→2)
-  seg(3, -6, 3, -3), seg(3, -2, 3, 6),              // cloison Centre/Est (passage z -3→-2)
-  [0.2, 1.0, 0.7, 0.7, WALL_H],                     // pilier
-  [-4.5, 0.5, 1.4, 0.7, 0.9],                       // table basse (accroupissez-vous)
-  [5.8, 1.8, 1.0, 1.0, 1.1],                        // caisses
-  [6.2, -3.2, 1.4, 0.6, 1.0],                       // comptoir
+const PI = Math.PI;
+const wp = (x, z, aim = null, hold = false, flash = false) => ({ x, z, aim, hold, flash });
+const LEVELS = [
+  { // 1 — seul, une pièce
+    name: 'Niveau 1 · Seul', short: 'Seul, une pièce',
+    agents: 1, react: 1.1, surprise: 1.6, exec: 10,
+    bounds: [-4, 4, -3, 3],
+    rooms: [{ x0: -4, x1: 4, z0: -3, z1: 3, name: 'la pièce' }],
+    walls: [
+      seg(-4, -3, 4, -3), seg(-4, 3, -0.5, 3), seg(0.5, 3, 4, 3), seg(-4, -3, -4, 3), seg(4, -3, 4, 3),
+      [1.3, 0.3, 1.2, 0.6, 0.9],                                   // table basse
+    ],
+    doors: [{ x: 0, z: 3, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' }],
+    enemies: [
+      { x: -2.2, z: -1.4, face: [-3, -2.2], guard: true },
+      { x: 2.6, z: -1.8, face: [-1, 1] },     // surveille la porte
+      { x: 2.9, z: 1.7, face: [3.5, -2] },    // regarde ailleurs
+    ],
+    hostage: [-3, -2.2],
+    spawns: [[0, 5, 0]],
+    plans: [[wp(0, 3.6, [0, 0]), wp(0, 2.2, [2.9, 1.2]), wp(-0.3, 1.2, [-2.2, -1.4])]],
+  },
+  { // 2 — deux agents, deux pièces
+    name: 'Niveau 2 · Binôme', short: 'Deux agents, deux pièces',
+    agents: 2, react: 0.9, surprise: 1.4, exec: 9,
+    bounds: [-5, 5, -4, 4],
+    rooms: [{ x0: -5, x1: 0, z0: -4, z1: 4, name: 'la pièce de l’otage' }, { x0: 0, x1: 5, z0: -4, z1: 4, name: 'la salle est' }],
+    walls: [
+      seg(-5, -4, -3, -4), seg(-2, -4, 5, -4), seg(-5, 4, 5, 4), seg(-5, -4, -5, 4),
+      seg(5, -4, 5, 1), seg(5, 2, 5, 4), seg(0, -4, 0, -1), seg(0, 0, 0, 4),
+      [-2.5, 0.8, 1.2, 0.6, 0.9], [2.2, 0.6, 0.9, 0.9, 1.1],
+    ],
+    doors: [
+      { x: -2.5, z: -4, along: 'x', swing: -PI / 2, out: [0, -1], name: 'nord' },
+      { x: 5, z: 1.5, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+    ],
+    enemies: [
+      { x: -3.4, z: 1.8, face: [-4, 2.8], guard: true },
+      { x: -1.2, z: -2.6, face: [0, -0.5] },
+      { x: 2.8, z: -2.6, face: [5, 1.5] },
+      { x: 3.4, z: 2.9, face: [0, -0.5] },
+      { reinf: true },
+    ],
+    hostage: [-4, 2.8],
+    spawns: [[-2.5, -6.5, PI], [7.5, 1.5, PI / 2]],
+    plans: [
+      [wp(-2.5, -5.3, [-2.5, 0], true), wp(-2.5, -4.6, [-3, 1.2], false, true), wp(-2.5, -2.6, [-3.4, 1.8]), wp(-1.6, -0.8, [-3.4, 1.8])],
+      [wp(6.3, 1.5, [2, 1.5], true), wp(5.6, 1.5, [2.6, 0.4], false, true), wp(3.8, 1.0, [2.8, -2.6]), wp(3.8, 0.2, [3.4, 2.9])],
+    ],
+  },
+  { // 3 — trois agents, trois pièces
+    name: 'Niveau 3 · Équipe', short: 'Trois agents, trois pièces',
+    agents: 3, react: 0.8, surprise: 1.2, exec: 8,
+    bounds: [-8, 8, -6, 6],
+    rooms: [
+      { x0: -8, x1: -2, z0: -6, z1: 6, name: 'la pièce de l’otage' },
+      { x0: -2, x1: 3, z0: -6, z1: 6, name: 'la salle centrale' },
+      { x0: 3, x1: 8, z0: -6, z1: 6, name: 'la salle est' },
+    ],
+    walls: [
+      seg(-8, -6, -5.5, -6), seg(-4.5, -6, 8, -6), seg(-8, 6, 0, 6), seg(1, 6, 8, 6), seg(-8, -6, -8, 6),
+      seg(8, -6, 8, -0.5), seg(8, 0.5, 8, 6), seg(-2, -6, -2, 1), seg(-2, 2, -2, 6), seg(3, -6, 3, -3), seg(3, -2, 3, 6),
+      [0.2, 1.0, 0.7, 0.7, WALL_H], [-4.5, 0.5, 1.4, 0.7, 0.9], [5.8, 1.8, 1.0, 1.0, 1.1], [6.2, -3.2, 1.4, 0.6, 1.0],
+    ],
+    doors: [
+      { x: -5, z: -6, along: 'x', swing: -PI / 2, out: [0, -1], name: 'nord' },
+      { x: 0.5, z: 6, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
+      { x: 8, z: 0, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+    ],
+    enemies: [
+      { x: -6.2, z: 3.2, face: [-7, 4.6], guard: true },
+      { x: -3.5, z: -3.8, face: [-2, 1.5] },
+      { x: -3.0, z: 4.6, face: [-2, 1.5] },
+      { x: 2.3, z: -4.8, face: [0.5, 6] },
+      { path: [[1.2, 4.4], [1.2, -3.8]], speed: 1.1 },
+      { x: -1.3, z: -0.8, face: [0.5, 6] },
+      { x: 5.0, z: -4.6, face: [8, 0] },
+      { x: 7.0, z: 4.6, face: [3, -2.5] },
+      { path: [[4.2, -1.4], [6.9, -1.4]], speed: 1.0 },
+      { x: 4.2, z: 4.6, face: [8, 0] },
+      { reinf: true }, { reinf: true },
+    ],
+    hostage: [-7, 4.6],
+    spawns: [[-5, -8.5, PI], [0.5, 8.5, 0], [10.5, 0, PI / 2]],
+    plans: [
+      [wp(-5, -6.6, [-5.6, 2.2], true, true), wp(-5, -4.6, [-6.2, 3.2]), wp(-4.2, -1.2, [-6.2, 3.6])],
+      [wp(0.5, 7.3, [0.5, 0], true), wp(0.5, 6.6, [0.6, 1.0], false, true), wp(0.4, 4.6, [-1.3, -0.8]), wp(1.6, 1.6, [2.3, -4.8])],
+      [wp(9.2, 0, [5, 0], true), wp(8.6, 0, [5.2, 0.8], false, true), wp(6.6, 0.2, [5.6, 4.6]), wp(6.6, -0.4, [5, -4.6])],
+    ],
+  },
 ];
-const DOOR_DEFS = [
-  { x: -5, z: -6, along: 'x', swing: -Math.PI / 2, out: [0, -1], name: 'nord' },
-  { x: 0.5, z: 6, along: 'x', swing: Math.PI / 2, out: [0, 1], name: 'sud' },
-  { x: 8, z: 0, along: 'z', swing: -Math.PI / 2, out: [1, 0], name: 'est' },
-];
-const ENEMY_DEFS = [
-  { x: -6.2, z: 3.2, face: [-7, 4.6], guard: true },   // le garde surveille l'otage, pas la porte
-  { x: -3.5, z: -3.8, face: [-2, 1.5] },
-  { x: -3.0, z: 4.6, face: [-2, 1.5] },
-  { x: 2.3, z: -4.8, face: [0.5, 6] },
-  { path: [[1.2, 4.4], [1.2, -3.8]], speed: 1.1 },
-  { x: -1.3, z: -0.8, face: [0.5, 6] },
-  { x: 5.0, z: -4.6, face: [8, 0] },
-  { x: 7.0, z: 4.6, face: [3, -2.5] },
-  { path: [[4.2, -1.4], [6.9, -1.4]], speed: 1.0 },
-  { x: 4.2, z: 4.6, face: [8, 0] },
-  { reinf: true }, { reinf: true },
-];
-const HOSTAGE_POS = [-7, 4.6];
+let levelIdx = 0, L = LEVELS[0];
+const team = () => AGENTS.slice(0, L.agents);
 
 // générateur pseudo-aléatoire à graine : l'imprévu est rejouable à l'identique
 function mulberry32(a) {
@@ -115,48 +174,50 @@ scene.add(ground);
 const farGrid = new THREE.GridHelper(90, 90, 0x0e3a52, 0x0e3a52);
 farGrid.material.transparent = true; farGrid.material.opacity = 0.35;
 scene.add(farGrid);
-const inner = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), new THREE.MeshBasicMaterial({ color: 0x06263a, transparent: true, opacity: 0.6 }));
-inner.rotation.x = -Math.PI / 2; inner.position.y = 0.005;
-scene.add(inner);
-const grid = new THREE.GridHelper(16, 32, CYAN, CYAN);
-grid.scale.z = 12 / 16; grid.position.y = 0.01;
-grid.material.opacity = 0.18; grid.material.transparent = true;
-scene.add(grid);
-const scan = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 12.4), new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-scan.rotation.x = -Math.PI / 2;
-scan.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(16.4, 12.4)), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.5 })));
-scene.add(scan);
-
-// murs
-const wallMeshes = [], wallBoxes = [];
-for (const [cx, cz, sx, sz, h] of WALLS) {
-  const m = holo(new THREE.BoxGeometry(sx, h, sz), h < 2 ? 0x7dd3fc : CYAN, h < 2 ? 0.1 : 0.06);
-  m.position.set(cx, h / 2, cz);
-  scene.add(m);
-  wallMeshes.push(m);
-  wallBoxes.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 });
+// Tout ce qui dépend du niveau (sol, murs, portes, ennemis) vit dans levelGroup et est reconstruit à chaque niveau.
+const levelGroup = new THREE.Group();
+scene.add(levelGroup);
+let wallMeshes = [], wallBoxes = [], doors = [], enemies = [], scan = null;
+function buildLevelGeometry() {
+  const [x0, x1, z0, z1] = L.bounds, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0x06263a, transparent: true, opacity: 0.6 }));
+  inner.rotation.x = -Math.PI / 2; inner.position.set(cx, 0.005, cz);
+  const grid = new THREE.GridHelper(W, W * 2, CYAN, CYAN);
+  grid.scale.z = D / W; grid.position.set(cx, 0.01, cz);
+  grid.material.opacity = 0.18; grid.material.transparent = true;
+  scan = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.4, D + 0.4), new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  scan.rotation.x = -Math.PI / 2; scan.position.set(cx, 0, cz);
+  scan.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.4, D + 0.4)), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.5 })));
+  levelGroup.add(inner, grid, scan);
+  wallMeshes = []; wallBoxes = [];
+  for (const [wx, wz, sx, sz, h] of L.walls) {
+    const m = holo(new THREE.BoxGeometry(sx, h, sz), h < 2 ? 0x7dd3fc : CYAN, h < 2 ? 0.1 : 0.06);
+    m.position.set(wx, h / 2, wz);
+    levelGroup.add(m);
+    wallMeshes.push(m);
+    wallBoxes.push({ minX: wx - sx / 2, maxX: wx + sx / 2, minZ: wz - sz / 2, maxZ: wz + sz / 2 });
+  }
+  doors = L.doors.map((d) => {
+    const pivot = new THREE.Group();
+    const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), 0xfb923c, 0.14);
+    mesh.position.set(d.along === 'x' ? 0.5 : 0, 1.05, d.along === 'x' ? 0 : 0.5);
+    pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, 0, d.along === 'x' ? d.z : d.z - 0.5);
+    pivot.add(mesh);
+    levelGroup.add(pivot);
+    const box = d.along === 'x'
+      ? { minX: d.x - 0.5, maxX: d.x + 0.5, minZ: d.z - 0.05, maxZ: d.z + 0.05 }
+      : { minX: d.x - 0.05, maxX: d.x + 0.05, minZ: d.z - 0.5, maxZ: d.z + 0.5 };
+    return { ...d, pivot, mesh, box, open: false };
+  });
+  team().forEach((a, i) => {
+    const [sx, sz, yaw] = L.spawns[i];
+    a.spawn = [sx, sz]; a.yaw = yaw;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.45, 32), new THREE.MeshBasicMaterial({ color: a.color, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(sx, 0.02, sz);
+    levelGroup.add(ring);
+  });
 }
-
-// portes
-const doors = DOOR_DEFS.map((d) => {
-  const pivot = new THREE.Group();
-  const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), 0xfb923c, 0.14);
-  mesh.position.set(d.along === 'x' ? 0.5 : 0, 1.05, d.along === 'x' ? 0 : 0.5);
-  pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, 0, d.along === 'x' ? d.z : d.z - 0.5);
-  pivot.add(mesh);
-  scene.add(pivot);
-  const box = d.along === 'x'
-    ? { minX: d.x - 0.5, maxX: d.x + 0.5, minZ: d.z - 0.05, maxZ: d.z + 0.05 }
-    : { minX: d.x - 0.05, maxX: d.x + 0.05, minZ: d.z - 0.5, maxZ: d.z + 0.5 };
-  return { ...d, pivot, mesh, box, open: false };
-});
-
-AGENTS.forEach((a) => {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.45, 32), new THREE.MeshBasicMaterial({ color: a.color, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(a.spawn[0], 0.02, a.spawn[1]);
-  scene.add(ring);
-});
 
 // ---- murs transparents pendant la préparation, opaques pendant l'enregistrement
 let xray = null;
@@ -237,20 +298,22 @@ function enemyModel() {
     new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
   cone.rotation.x = -Math.PI / 2; cone.position.y = 0.03;
   g.add(body, head, eyes, gun, cone);
-  scene.add(g);
+  levelGroup.add(g);
   return { g, eyes, cone };
 }
-const enemies = ENEMY_DEFS.map((d) => {
-  const e = { ...d, ...enemyModel(), alive: true, active: !d.reinf, target: null, seen: 0, cooldown: 0, stun: 0, react: REACT };
-  if (d.path) {
-    e.pts = d.path;
-    e.len = d.path.reduce((s, p, i) => { const q = d.path[(i + 1) % d.path.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
-    e.phase = 0;
-  } else if (!d.reinf) {
-    e.baseYaw = Math.atan2(-(d.face[0] - d.x), -(d.face[1] - d.z));
-  }
-  return e;
-});
+function buildEnemies() {
+  enemies = L.enemies.map((d) => {
+    const e = { ...d, ...enemyModel(), home: [d.x, d.z], alive: true, active: !d.reinf, target: null, seen: 0, cooldown: 0, stun: 0, react: L.react };
+    if (d.path) {
+      e.pts = d.path;
+      e.len = d.path.reduce((s, p, i) => { const q = d.path[(i + 1) % d.path.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
+      e.phase = 0;
+    } else if (!d.reinf) {
+      e.baseYaw = Math.atan2(-(d.face[0] - d.x), -(d.face[1] - d.z));
+    }
+    return e;
+  });
+}
 function patrolPos(e, t) {
   let d = (((t * e.speed + e.phase) % e.len) + e.len) % e.len;
   for (let i = 0; i < e.pts.length; i++) {
@@ -274,9 +337,8 @@ const hostage = (() => {
   const label = makeLabel('OTAGE', '#facc15');
   label.position.y = 1.45; label.material.depthTest = true;
   g.add(torso, head, legs, label);
-  g.position.set(HOSTAGE_POS[0], 0, HOSTAGE_POS[1]);
   scene.add(g);
-  return { g, alive: true, pos: new V3(HOSTAGE_POS[0], 0, HOSTAGE_POS[1]) };
+  return { g, alive: true, pos: new V3() };
 })();
 
 // ---------------------------------------------------------------- fantômes
@@ -445,27 +507,8 @@ function collide(x, z, r = 0.25) {
 // ---------------------------------------------------------------- plan (maquette)
 // Pour chaque agent : une liste de points de passage { x, z, hold, flash, aim:[x,z]|null }.
 // hold = attendre le GO à ce point ; flash = lancer la grenade vers aim à ce point (après le GO).
-const DEFAULT_PLANS = [
-  [ // Alpha : porte nord, flash dans la pièce de l'otage au GO, puis entrée
-    { x: -5, z: -6.6, hold: true, flash: true, aim: [-5.6, 2.2] },
-    { x: -5, z: -4.6, hold: false, flash: false, aim: [-6.2, 3.2] },
-    { x: -4.2, z: -1.2, hold: false, flash: false, aim: [-6.2, 3.6] },
-  ],
-  [ // Bravo : porte sud, flash dans la pièce centrale au GO
-    { x: 0.5, z: 7.3, hold: true, flash: false, aim: [0.5, 0] },
-    { x: 0.5, z: 6.6, hold: false, flash: true, aim: [0.6, 1.0] },
-    { x: 0.4, z: 4.6, hold: false, flash: false, aim: [-1.3, -0.8] },
-    { x: 1.6, z: 1.6, hold: false, flash: false, aim: [2.3, -4.8] },
-  ],
-  [ // Charlie : porte est, flash dans la pièce est au GO
-    { x: 9.2, z: 0, hold: true, flash: false, aim: [5, 0] },
-    { x: 8.6, z: 0, hold: false, flash: true, aim: [5.2, 0.8] },
-    { x: 6.6, z: 0.2, hold: false, flash: false, aim: [5.6, 4.6] },
-    { x: 6.6, z: -0.4, hold: false, flash: false, aim: [5, -4.6] },
-  ],
-];
-let plans = DEFAULT_PLANS.map((p) => p.map((w) => ({ ...w, aim: w.aim && [...w.aim] })));
-let selected = 0;                 // agent édité et joué (3 = observer)
+let plans = [];
+let selected = 0;                 // agent en cours d'édition
 let planMsg = '', planMsgT = 0;
 const clonePlans = () => plans.map((p) => p.map((w) => ({ ...w, aim: w.aim && [...w.aim] })));
 const planPoints = (i, pl = plans) => [{ x: AGENTS[i].spawn[0], z: AGENTS[i].spawn[1] }, ...pl[i]];
@@ -500,8 +543,9 @@ function makeTag(text, color) {
 function rebuildPlanVisuals() {
   disposeGroup(planGroup);
   const inPlan = state === 'plan';
-  const TS = renderer.xr.isPresenting ? 0.9 : 2.6;   // taille des étiquettes (en VR, la maquette est réduite)
-  AGENTS.forEach((ag, i) => {
+  const lk = Math.max((L.bounds[1] - L.bounds[0]) / 16, (L.bounds[3] - L.bounds[2]) / 12);
+  const TS = renderer.xr.isPresenting ? 0.9 : 2.6 * lk;   // taille des étiquettes (en VR, la maquette est réduite)
+  team().forEach((ag, i) => {
     const sel = inPlan && i === selected;
     const op = inPlan ? (sel ? 1 : 0.22) : 0.3;
     const pts = planPoints(i);
@@ -579,14 +623,14 @@ function planToggleFlash() {
 }
 function planUndo() { if (selected <= 2 && plans[selected].length) { plans[selected].pop(); rebuildPlanVisuals(); } }
 function planClear() { if (selected <= 2) { plans[selected] = []; rebuildPlanVisuals(); planSay(`Plan de ${AGENTS[selected].name} effacé.`); } }
-function planSelect(i) { selected = ((i % 3) + 3) % 3; rebuildPlanVisuals(); }
+function planSelect(i) { selected = ((i % L.agents) + L.agents) % L.agents; rebuildPlanVisuals(); }
 
 // ---------------------------------------------------------------- tableau de mission
 // Trois cartes d'agent (ce que chacun fait, en clair), le choix de l'agent joué, et le bouton de lancement.
 // Le même canvas sert dans le casque (panneau pointé au laser) et à l'ordinateur (cliqué à la souris).
 let playAs = 0;                    // agent incarné pendant l'assaut (3 = observer)
 let panelDirty = true, panelHover = null, panelRegions = [];
-const roomNames = ['dehors', 'la pièce de l’otage', 'la salle centrale', 'la salle est'];
+let roomNames = ['dehors'];
 function placeName(x, z) {
   for (const d of doors) if (Math.hypot(x - d.x, z - d.z) < 2.2) return `la porte ${d.name}`;
   return roomNames[roomOf(x, z) + 1];
@@ -614,11 +658,11 @@ function describePlan(i) {
   return lines;
 }
 const panelCanvas = document.createElement('canvas');
-panelCanvas.width = 900; panelCanvas.height = 1240;
+panelCanvas.width = 900; panelCanvas.height = 1330;
 panelCanvas.id = 'panel';
 document.body.appendChild(panelCanvas);
 const panelTex = new THREE.CanvasTexture(panelCanvas);
-const panelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5 * 1240 / 900), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, depthTest: false }));
+const panelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5 * 1330 / 900), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, depthTest: false }));
 panelMesh.renderOrder = 12;
 panelMesh.visible = false;
 rig.add(panelMesh);
@@ -639,11 +683,14 @@ function drawPanel() {
   g.fillStyle = 'rgba(2,8,18,0.92)'; g.beginPath(); g.roundRect(0, 0, W, panelCanvas.height, 30); g.fill();
   g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
   g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
-  g.fillText('PLAN D’ASSAUT', 36, 70);
+  g.fillText(`PLAN D’ASSAUT — ${L.name}`, 36, 70, W - 72);
+  LEVELS.forEach((lv, n) => {
+    btn(36 + n * 282, 96, 264, 58, `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 26px system-ui' });
+  });
   g.fillStyle = '#8fb3c4'; g.font = '24px system-ui';
-  g.fillText('Choisissez un agent, puis tracez son chemin sur la maquette.', 36, 108);
-  let y = 132;
-  AGENTS.forEach((ag, i) => {
+  g.fillText(`${L.short} — choisissez un agent, puis tracez son chemin.`, 36, 192, W - 72);
+  let y = 214;
+  team().forEach((ag, i) => {
     const sel = i === selected, H = 300;
     g.fillStyle = sel ? 'rgba(34,211,238,0.10)' : 'rgba(255,255,255,0.03)';
     g.beginPath(); g.roundRect(24, y, W - 48, H, 20); g.fill();
@@ -676,6 +723,7 @@ function panelAction(action) {
   else if (k === 'play') { playAs = +v; if (playAs < 3) selected = playAs; rebuildPlanVisuals(); }
   else if (k === 'clear') { selected = +v; planClear(); }
   else if (k === 'launch') act('launch');
+  else if (k === 'level') loadLevel(+v);
   panelDirty = true;
 }
 function panelHit(px, py) {
@@ -709,12 +757,28 @@ function panelRayHit(origin, dir) {
   return { action: panelHit(h.uv.x * panelCanvas.width, (1 - h.uv.y) * panelCanvas.height), dist: h.distance };
 }
 
+// ---------------------------------------------------------------- chargement d'un niveau
+function loadLevel(n) {
+  levelIdx = Math.max(0, Math.min(LEVELS.length - 1, n));
+  L = LEVELS[levelIdx];
+  disposeGroup(levelGroup);
+  buildLevelGeometry();
+  buildEnemies();
+  hostage.pos.set(L.hostage[0], 0, L.hostage[1]);
+  hostage.g.position.copy(hostage.pos);
+  roomNames = ['dehors', ...L.rooms.map((r) => r.name)];
+  plans = L.plans.map((p) => p.map((w) => ({ ...w, aim: w.aim && [...w.aim] })));
+  selected = 0; playAs = 0; lastRun = null;
+  xray = null;
+  if (state !== 'intro') enterPlan();
+}
+
 // ---------------------------------------------------------------- état du jeu
 let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
 let actors = [], liveActor = null, liveRec = null, lastRun = null;
 let goCount = 0, tick = 0, alertTick = null, endInfo = null, replayGo = [];
 let shotQueued = false, throwQueued = null, pendingShots = [];
-let runSeed = 1, reactBase = REACT, spectator = false, autoGo = false;
+let runSeed = 1, reactOverride = null, spectator = false, autoGo = false;
 let ammo = MAG, reloadT = 0, flashes = FLASHES, idleTicks = 0;
 const grenades = [];
 
@@ -725,7 +789,7 @@ function resetWorld(seed) {
   applyLook();
   for (const e of enemies) {
     e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0; e.alertTick = null; e.rushing = false;
-    e.react = reactBase + (rng() - 0.5) * 0.2;
+    e.react = (reactOverride ?? L.react) + (rng() - 0.5) * 0.2;
     if (e.reinf) {
       // renforts : porte et délai tirés au sort (graine enregistrée, donc rejouable)
       e.active = false;
@@ -741,8 +805,7 @@ function resetWorld(seed) {
       e.phase = 0;
       [e.x, e.z, e.yaw] = patrolPos(e, 0);
     } else {
-      const d = ENEMY_DEFS[enemies.indexOf(e)];
-      e.x = d.x; e.z = d.z; e.yaw = e.baseYaw;
+      e.x = e.home[0]; e.z = e.home[1]; e.yaw = e.baseYaw;
     }
     if (!e.reinf) e.g.visible = true;
     e.g.position.set(e.x, 0, e.z); e.g.rotation.set(0, e.yaw, 0);
@@ -805,9 +868,14 @@ function placePlanView() {
   if (renderer.xr.isPresenting) {
     // maquette posée à hauteur de table, devant votre regard ; tableau de mission à gauche
     const headYaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
-    placeRig(0, 0.45 * PLAN_SCALE + 6, -headYaw, -0.85 * PLAN_SCALE, 0, PLAN_SCALE);
+    const [x0, x1, , z1] = L.bounds;
+    placeRig((x0 + x1) / 2, 0.45 * PLAN_SCALE + z1, -headYaw, -0.85 * PLAN_SCALE, 0, PLAN_SCALE);
     placePanelVR();
-  } else placeRig(3.6, 7.2, 0, 13.2, -1.18);   // décalée à gauche pour laisser la place au tableau
+  } else {
+    // vue de haut, décalée à gauche pour laisser la place au tableau
+    const [x0, x1, z0, z1] = L.bounds, k = Math.max((x1 - x0) / 16, (z1 - z0) / 12);
+    placeRig((x0 + x1) / 2 + 3.6 * k, (z0 + z1) / 2 + 7.2 * k, 0, 13.2 * k, -1.18);
+  }
 }
 function enterPlan() {
   resetWorld(1);
@@ -830,7 +898,7 @@ function startSim(run, isReplay) {
   actors = [];
   liveActor = null;
   autoGo = run.live === null;            // sans joueur, le GO part quand toute l'équipe est en position
-  AGENTS.forEach((_, i) => {
+  team().forEach((_, i) => {
     if (i === run.live) {
       if (isReplay) actors.push(makeGhost(i, run.rec));
       else {
@@ -844,7 +912,7 @@ function startSim(run, isReplay) {
   replayGo = isReplay && run.rec ? run.rec.goTicks : [];
   ammo = MAG; reloadT = 0; flashes = FLASHES; heldFlash.visible = false;
   if (liveActor) { const ag = AGENTS[run.live]; placeRig(ag.spawn[0], ag.spawn[1], ag.yaw); }
-  else placeRig(0, 14, 0, 8, -0.62);
+  else { const [x0, x1, , z1] = L.bounds, k = Math.max((x1 - x0) / 16, 0.6); placeRig((x0 + x1) / 2, z1 + 8 * k, 0, 8 * k, -0.62); }
   state = isReplay ? 'replay' : 'running';
   rebuildPlanVisuals();
 }
@@ -861,7 +929,7 @@ function endRun(kind, msg) {
 // ---------------------------------------------------------------- simulation
 function alertAll() { if (alertTick === null) { alertTick = tick; sfx.alert(); } }
 // L'alerte se propage par pièce : un coup de feu à l'est n'alerte pas le garde à l'ouest.
-const roomOf = (x, z) => (Math.abs(z) > 6 || Math.abs(x) > 8 ? -1 : x < -2 ? 0 : x < 3 ? 1 : 2);
+const roomOf = (x, z) => L.rooms.findIndex((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
 function alertEnemy(e) { if (e.alertTick === null) e.alertTick = tick; alertAll(); }
 function alertRoom(x, z) {
   const r = roomOf(x, z);
@@ -1082,7 +1150,7 @@ function updateEnemies() {
     }
     e.cooldown -= DT;
     if (!best) { e.target = null; e.seen = 0; continue; }
-    if (best !== e.target) { e.target = best; e.seen = 0; e.need = e.alertTick === null ? SURPRISE : e.react; }
+    if (best !== e.target) { e.target = best; e.seen = 0; e.need = e.alertTick === null ? L.surprise : e.react; }
     e.seen += DT;
     if (e.alertTick === null) alertRoom(e.x, e.z);
     const want = Math.atan2(-(best.head.x - e.x), -(best.head.z - e.z));
@@ -1125,7 +1193,7 @@ function simStep() {
   updateEnemies();
   if (!playing()) return;
   const guard = enemies.find((e) => e.guard);
-  if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - guard.alertTick) * DT >= EXEC_DELAY) {
+  if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - guard.alertTick) * DT >= L.exec) {
     tracer(new V3(guard.x, 1.3, guard.z), new V3(hostage.pos.x, 0.9, hostage.pos.z), 0xff3b3b);
     sfx.enemyShot();
     killHostage('Le garde a exécuté l’otage : l’assaut a été trop lent.');
@@ -1133,7 +1201,8 @@ function simStep() {
   if (!playing()) return;
   const pendingReinf = enemies.some((e) => e.reinf && !e.active) && alertTick !== null;
   if (!liveActor && state === 'running' || state === 'replay' && autoGo) {
-    const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length;
+    const waitingReinf = alertTick !== null && enemies.some((e) => e.reinf && !e.active);
+    const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length || waitingReinf;
     idleTicks = busy ? 0 : idleTicks + 1;
     if (idleTicks > 240) return endRun('fail', `Le plan est terminé, mais il reste ${liveEnemies().length} ennemi(s).`);
   }
@@ -1188,6 +1257,7 @@ function act(action) {
     case 'ended':
       if (action === 'back') enterPlan();
       else if (action === 'replay') startReplay();
+      else if (action === 'next' && endInfo.kind === 'win' && levelIdx < LEVELS.length - 1) loadLevel(levelIdx + 1);
       break;
     case 'replay':
     case 'replayEnd':
@@ -1229,7 +1299,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Delete' || e.code === 'KeyC') planClear();
     return;
   }
-  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', Space: 'primary', Escape: 'back' };
+  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', Space: 'primary', Escape: 'back', Enter: 'next' };
   if (map[e.code]) { e.preventDefault(); act(map[e.code]); }
   if (e.code === 'KeyF') {
     const o = camera.getWorldPosition(new V3());
@@ -1426,7 +1496,7 @@ function pollXR(dt) {
       } else {
         if (edge(0)) act('primary');
         if (edge(1)) act('reload');
-        if (edge(4)) act('go');
+        if (edge(4)) act(state === 'ended' ? 'next' : 'go');
       }
       const ax = gp.axes[2] || 0;
       if (Math.abs(ax) > 0.7 && snapReady) {
@@ -1490,7 +1560,7 @@ function hudLines() {
   const reinfIn = enemies.some((e) => e.reinf && e.active && e.alive);
   const guard = enemies.find((e) => e.guard);
   const alert = guard.alertTick !== null && hostage.alive && guard.alive
-    ? `⚠ OTAGE EN DANGER : ${Math.max(0, EXEC_DELAY - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
+    ? `⚠ OTAGE EN DANGER : ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
     : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
   const team = actors.filter((a) => a.kind === 'ai').map((a) => `${AGENTS[a.i].name}${!a.alive ? ' ✕' : a.waiting ? ' ⏸' : ''}`).join(' · ');
 
@@ -1514,6 +1584,7 @@ function hudLines() {
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
       endInfo.msg,
       vr ? 'X : revoir l’assaut · Y : retour au plan' : 'N : revoir l’assaut · R : retour au plan',
+      endInfo.kind === 'win' && levelIdx < LEVELS.length - 1 ? (vr ? 'A : NIVEAU SUIVANT' : 'Entrée : NIVEAU SUIVANT') : endInfo.kind === 'win' ? 'Dernier niveau terminé, bravo !' : '',
     ];
     case 'replay': return [`▶ REDIFFUSION ${(tick * DT).toFixed(1)} s`, alert, vr ? 'X : relancer · Y : retour au plan' : 'N : relancer · R : retour au plan'];
     case 'replayEnd': return [endInfo.kind === 'win' ? '✔ ' + endInfo.msg : endInfo.msg, vr ? 'X : revoir · Y : retour au plan' : 'N : revoir · R : retour au plan'];
@@ -1544,7 +1615,7 @@ function drawMap() {
   const W = mapEl.width, s = W / 26, tx = (x) => W / 2 + x * s, tz = (z) => W / 2 + z * s;
   g.clearRect(0, 0, W, W);
   g.fillStyle = 'rgba(2,6,14,0.8)'; g.fillRect(0, 0, W, W);
-  g.fillStyle = '#06263a'; g.fillRect(tx(-8), tz(-6), 16 * s, 12 * s);
+  g.fillStyle = '#06263a'; g.fillRect(tx(L.bounds[0]), tz(L.bounds[2]), (L.bounds[1] - L.bounds[0]) * s, (L.bounds[3] - L.bounds[2]) * s);
   g.fillStyle = '#22d3ee';
   for (const b of wallBoxes) g.fillRect(tx(b.minX), tz(b.minZ), (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
   for (const d of doors) { g.fillStyle = d.open ? '#4ade80' : '#fb923c'; g.fillRect(tx(d.box.minX), tz(d.box.minZ), (d.box.maxX - d.box.minX) * s + 1, (d.box.maxZ - d.box.minZ) * s + 1); }
@@ -1591,7 +1662,7 @@ renderer.setAnimationLoop(() => {
   for (const a of actors) if (!a.isLive) updateGhostVisual(a);
   for (const d of doors) d.pivot.rotation.y += ((d.open ? d.swing : 0) - d.pivot.rotation.y) * Math.min(1, dt * 10);
   updateFx(dt);
-  scan.position.y = (clock.elapsedTime * 0.5) % WALL_H;
+  if (scan) scan.position.y = (clock.elapsedTime * 0.5) % WALL_H;
   setXray(!(state === 'running' && liveActor));
   for (const e of enemies) e.cone.visible = state === 'plan' && !e.pts && !e.reinf && e.alive;
   reticle.visible = state === 'plan' && reticleValid;
@@ -1612,6 +1683,7 @@ renderer.setAnimationLoop(() => {
   drawMap();
   renderer.render(scene, camera);
 });
+loadLevel(0);
 rebuildPlanVisuals();
 
 // accès debug / tests
@@ -1619,7 +1691,7 @@ window.__breach = {
   act, enemies, hostage, rig, camera, doors, killLog,
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
-  setReact(v) { reactBase = v; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
+  setReact(v) { reactOverride = v; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
   help: helpPanels, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
