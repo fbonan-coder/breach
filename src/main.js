@@ -10,6 +10,27 @@ import mechantUrl from '../assets/mechant.glb';
 import otageUrl from '../assets/otage.glb';
 import pistoletUrl from '../assets/pistolet.glb';
 import fusilUrl from '../assets/fusil.glb';
+// bruitages (fichiers WAV fournis, intégrés au HTML)
+import snd_pistolet from '../assets/sounds/pistolet.wav';
+import snd_ak47 from '../assets/sounds/ak47.wav';
+import snd_explode1 from '../assets/sounds/explode1.wav';
+import snd_explode2 from '../assets/sounds/explode2.wav';
+import snd_explode3 from '../assets/sounds/explode3.wav';
+import snd_hit1 from '../assets/sounds/hit1.wav';
+import snd_hit2 from '../assets/sounds/hit2.wav';
+import snd_ric1 from '../assets/sounds/ric1.wav';
+import snd_ric2 from '../assets/sounds/ric2.wav';
+import snd_ric3 from '../assets/sounds/ric3.wav';
+import snd_ric4 from '../assets/sounds/ric4.wav';
+import snd_ric5 from '../assets/sounds/ric5.wav';
+import snd_metal1 from '../assets/sounds/metal1.wav';
+import snd_wood1 from '../assets/sounds/wood1.wav';
+import snd_wood2 from '../assets/sounds/wood2.wav';
+import snd_step_dirt1 from '../assets/sounds/step_dirt1.wav';
+import snd_step_dirt2 from '../assets/sounds/step_dirt2.wav';
+import snd_w_clipin from '../assets/sounds/w_clipin.wav';
+import snd_w_empty from '../assets/sounds/w_empty.wav';
+import snd_die1 from '../assets/sounds/die1.wav';
 
 // ---------------------------------------------------------------- constantes
 const DT = 1 / 60;                 // pas de simulation fixe (déterminisme des fantômes)
@@ -603,7 +624,15 @@ function locomotion(ch, still) {
   if (ch.turnRate > 1.4) { ch.play('Walk', 0.25, 0.7); return true; }
   return false;
 }
+// un bruit de pas tous les ~0,75 m parcourus
+function footstep(ch, x, z, dt, gain) {
+  if (!playing()) return;
+  ch.stepAcc = (ch.stepAcc || 0) + ch.vspeed * dt;
+  if (ch.stepAcc > 0.75) { ch.stepAcc = 0; sfx.step(new V3(x, 0.1, z), gain); }
+}
 let renderAlpha = 1;
+let myStepAcc = 0;
+const _myLast = new V3(), _myNow = new V3();
 const _tgt = new V3();
 
 // couleurs des personnages, pour les morceaux quand ils explosent
@@ -705,6 +734,7 @@ function updateGhostVisual(a, dt) {
     v.ch.wrap.position.set(x, a.alive ? 0 : 0.15, z);
     v.ch.wrap.rotation.set(a.alive ? 0 : -Math.PI / 2, v.ch.vyaw, 0, 'YXZ');
     v.vx = x; v.vz = z;
+    if (a.alive) footstep(v.ch, x, z, dt, 0.45);
     if (!a.alive) v.ch.play('Idle');
     else if (!locomotion(v.ch)) v.ch.play(a.target || a.shotT > 0 ? 'Aim' : 'Idle');
   }
@@ -721,6 +751,7 @@ let actx = null;
 function ensureAudio() {
   if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
   if (actx.state === 'suspended') actx.resume();
+  initAudioGraph();
 }
 function noise(freq, vol, dur, type = 'lowpass') {
   if (!actx) return;
@@ -741,24 +772,89 @@ function beep(freq, dur = 0.12, vol = 0.15, type = 'square') {
   g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
   o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
 }
+// ---- vrais sons : échantillons décodés une fois, joués en 3D (HRTF) avec un peu d'écho de pièce
+const SOUND_FILES = {
+  pistol: [snd_pistolet], rifle: [snd_ak47], explode: [snd_explode1, snd_explode2, snd_explode3],
+  hit: [snd_hit1, snd_hit2], ric: [snd_ric1, snd_ric2, snd_ric3, snd_ric4, snd_ric5], metal: [snd_metal1],
+  wood: [snd_wood1, snd_wood2], step: [snd_step_dirt1, snd_step_dirt2], clipin: [snd_w_clipin], empty: [snd_w_empty], die: [snd_die1],
+};
+const BUF = {};
+let master = null, wetBus = null, soundsLoading = null;
+function impulse(seconds, decay) {
+  const n = Math.floor(actx.sampleRate * seconds), b = actx.createBuffer(2, n, actx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+  return b;
+}
+function initAudioGraph() {
+  if (master) return;
+  master = actx.createGain(); master.gain.value = 0.9;
+  const comp = actx.createDynamicsCompressor();         // évite la saturation quand tout tire en même temps
+  master.connect(comp).connect(actx.destination);
+  const conv = actx.createConvolver(); conv.buffer = impulse(0.9, 3.2);
+  wetBus = actx.createGain(); wetBus.gain.value = 0.35;
+  wetBus.connect(conv).connect(master);
+  soundsLoading = Promise.all(Object.entries(SOUND_FILES).map(async ([k, urls]) => {
+    BUF[k] = await Promise.all(urls.map((u) => fetch(u).then((r) => r.arrayBuffer()).then((b) => actx.decodeAudioData(b))));
+  })).catch((e) => console.warn('sons', e));
+}
+const _sp = new V3();
+// joue un son ; pos = position dans le monde (sinon il est « dans la tête ») ; renvoie false si pas encore chargé
+function play(name, { pos = null, gain = 1, rate = 1, vary = 0.07, wet = 0.25, delay = 0 } = {}) {
+  if (!actx || !master) return false;
+  const list = BUF[name];
+  if (!list || !list.length) return false;
+  const src = actx.createBufferSource();
+  src.buffer = list[(Math.random() * list.length) | 0];
+  src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary);
+  const g = actx.createGain(); g.gain.value = gain;
+  src.connect(g);
+  let out = g;
+  if (pos) {
+    const p = actx.createPanner();
+    p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.2; p.maxDistance = 50; p.rolloffFactor = 1.1;
+    if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
+    g.connect(p); out = p;
+  }
+  out.connect(master);
+  if (wet > 0) { const w = actx.createGain(); w.gain.value = wet; out.connect(w).connect(wetBus); }
+  src.start(actx.currentTime + delay);
+  return true;
+}
+// l'auditeur suit votre tête (casque ou caméra)
+const _lf = new V3(), _lu = new V3(), _lq2 = new THREE.Quaternion();
+function updateListener() {
+  if (!actx || !master) return;
+  const Lr = actx.listener;
+  camera.getWorldPosition(_sp); camera.getWorldQuaternion(_lq2);
+  _lf.set(0, 0, -1).applyQuaternion(_lq2); _lu.set(0, 1, 0).applyQuaternion(_lq2);
+  if (Lr.positionX) {
+    Lr.positionX.value = _sp.x; Lr.positionY.value = _sp.y; Lr.positionZ.value = _sp.z;
+    Lr.forwardX.value = _lf.x; Lr.forwardY.value = _lf.y; Lr.forwardZ.value = _lf.z;
+    Lr.upX.value = _lu.x; Lr.upY.value = _lu.y; Lr.upZ.value = _lu.z;
+  } else { Lr.setPosition(_sp.x, _sp.y, _sp.z); Lr.setOrientation(_lf.x, _lf.y, _lf.z, _lu.x, _lu.y, _lu.z); }
+}
 const sfx = {
-  shot: () => noise(2400, 0.6, 0.16),
-  enemyShot: () => noise(900, 0.7, 0.22),
-  door: () => noise(220, 0.8, 0.35),
+  shot: (pos, live) => play('pistol', { pos, gain: live ? 0.55 : 0.45, rate: 1.05 }) || noise(2400, 0.6, 0.16),
+  enemyShot: (pos) => play('rifle', { pos, gain: 0.55, rate: 1.1 }) || noise(900, 0.7, 0.22),
+  door: (pos) => play('wood', { pos, gain: 0.6, rate: 0.6 }) || noise(220, 0.8, 0.35),
   alert: () => { beep(880); setTimeout(() => beep(660), 130); },
   go: () => { beep(1320, 0.08); setTimeout(() => beep(1760, 0.12), 90); },
   hold: () => beep(440, 0.1),
-  empty: () => beep(2200, 0.03, 0.1),
-  reload: () => { noise(3000, 0.3, 0.05, 'highpass'); setTimeout(() => noise(2500, 0.4, 0.06, 'highpass'), 900); },
+  empty: () => play('empty', { gain: 0.6, wet: 0 }) || beep(2200, 0.03, 0.1),
+  reload: () => (play('empty', { gain: 0.35, rate: 0.8, wet: 0 }) && play('clipin', { gain: 0.8, wet: 0, delay: 0.85 })) || (noise(3000, 0.3, 0.05, 'highpass'), setTimeout(() => noise(2500, 0.4, 0.06, 'highpass'), 900)),
+  step: (pos, gain = 0.4) => play('step', { pos, gain, vary: 0.12, wet: 0.1 }),
+  bodyHit: (pos) => play('hit', { pos, gain: 0.7 }),
+  die: (pos) => Math.random() < 0.35 && play('die', { pos, gain: 0.5, rate: 1 + Math.random() * 0.3 }),
   bang: () => { noise(5000, 1.0, 0.5, 'highpass'); beep(3800, 0.9, 0.05, 'sine'); },
   reinf: () => { beep(520, 0.15, 0.2); setTimeout(() => beep(520, 0.15, 0.2), 200); setTimeout(() => beep(520, 0.15, 0.2), 400); },
   fail: () => beep(220, 0.4, 0.2),
-  ping: () => { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(rnd(2200, 3400), actx.currentTime); o.frequency.exponentialRampToValueAtTime(rnd(600, 900), actx.currentTime + 0.18); g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.2); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.2); },
-  boom: (v = 1) => { noise(160, 1.2 * v, 0.7); noise(900, 0.5 * v, 0.25); beep(60, 0.5, 0.3 * v, 'sine'); },
-  crash: () => { noise(1400, 0.8, 0.3); noise(300, 0.6, 0.25); },
-  thwack: () => { noise(700, 0.7, 0.12); beep(140, 0.12, 0.2, 'triangle'); },
+  ping: (pos) => { if (play('ric', { pos, gain: 0.45, vary: 0.1 })) return; if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(rnd(2200, 3400), actx.currentTime); o.frequency.exponentialRampToValueAtTime(rnd(600, 900), actx.currentTime + 0.18); g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.2); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.2); },
+  boom: (v = 1, pos = null) => play('explode', { pos, gain: 0.8 * v, rate: v < 1 ? 1.25 : 0.95, wet: 0.45 }) || (noise(160, 1.2 * v, 0.7), noise(900, 0.5 * v, 0.25), beep(60, 0.5, 0.3 * v, 'sine')),
+  crash: (pos) => play('wood', { pos, gain: 0.9, rate: 0.75 }) || (noise(1400, 0.8, 0.3), noise(300, 0.6, 0.25)),
+  thwack: (pos) => play('wood', { pos, gain: 0.7 }) || (noise(700, 0.7, 0.12), beep(140, 0.12, 0.2, 'triangle')),
+  metal: (pos) => play('metal', { pos, gain: 0.6 }),
   whoosh: () => noise(1800, 0.25, 0.25, 'bandpass'),
-  hurt: () => { beep(160, 0.25, 0.25, 'sawtooth'); noise(400, 0.6, 0.15); },
+  hurt: () => { if (!play('hit', { gain: 0.9, rate: 0.85, wet: 0 })) noise(400, 0.6, 0.15); beep(160, 0.2, 0.15, 'sawtooth'); },
   win: () => { beep(988, 0.1); setTimeout(() => beep(1319, 0.1), 110); setTimeout(() => beep(1976, 0.25), 220); },
 };
 
@@ -1425,7 +1521,8 @@ function killEnemy(e, at = null, dir = null) {
   ringPop(p, 0xff8050, 0.9, 0.35);
   fireball(p, 0.55, 0xff7a30);
   comicPop(p);
-  sfx.boom(0.6);
+  sfx.boom(0.6, p);
+  sfx.die(p);
   e.g.visible = false;
   e.cone.visible = false;
 }
@@ -1465,7 +1562,7 @@ function fire(a, side = 'R') {
   else { _o.copy(gp); _d.set(0, 0, -1).applyQuaternion(gq); }
   spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
   starBurst(_tmp.copy(gp).addScaledVector(_d, 0.3), 0xfff2b0, 7, 0.18, 0.07, _d);
-  sfx.shot();
+  sfx.shot(gp.clone(), a.isLive);
   alertRoom(_o.x, _o.z, _o.x, _o.z);
 }
 function damageActor(a) {
@@ -1510,7 +1607,7 @@ function updateBullets() {
       starBurst(at, b.team === 'enemy' ? 0xff7a4d : 0xffe08a, 9, 0.3, 0.22, normal);
       ringPop(at, 0xffd27a, 0.25, 0.2, normal);
       wallMark(at, normal);
-      if (Math.random() < 0.5) sfx.ping();
+      if (Math.random() < 0.6) sfx.ping(at); else sfx.thwack(at);
       if (b.team === 'agent') alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
     } else if (hit.mesh && hit.maxHp) {
       starBurst(at, 0xffe08a, 10, 0.3, 0.2, normal);
@@ -1523,6 +1620,7 @@ function updateBullets() {
       killEnemy(hit, at, _bd);
     } else {
       starBurst(at, 0xff4060, 10, 0.3, 0.2);
+      sfx.bodyHit(at);
       damageActor(hit);
     }
   }
@@ -1534,7 +1632,7 @@ function damageProp(p, at, dir) {
   p.hp--;
   if (p.type === 'caisse') {
     explodeBody(new V3(at.x, 0, at.z), [0x9a6b3f, 0x7a5230], dir, 4);
-    sfx.thwack();
+    sfx.thwack(at);
   }
   if (p.hp <= 0) destroyProp(p, dir);
 }
@@ -1547,7 +1645,7 @@ function destroyProp(p, dir = null) {
     explodeBody(new V3(p.x, -0.6, p.z), [0x9a6b3f, 0xb07a48, 0x7a5230, 0x5a3a20], dir, 18);
     starBurst(c, 0xffd28a, 12, 0.5, 0.25);
     comicPop(c, '#ffe14d', 'CRAC !');
-    sfx.crash();
+    sfx.crash(c);
     return;
   }
   // baril : explosion qui emporte tout dans un rayon de 2,6 m (si rien ne fait écran)
@@ -1556,7 +1654,7 @@ function destroyProp(p, dir = null) {
   starBurst(c, 0xffb050, 30, 2.4, 0.45);
   ringPop(new V3(p.x, 0.1, p.z), 0xff8040, BARREL_RADIUS, 0.45, new V3(0, 1, 0));
   comicPop(new V3(p.x, 1.2, p.z), '#ffe14d', 'BOUM !');
-  sfx.boom(1.2);
+  sfx.boom(1.2, c);
   if (renderer.xr.isPresenting) { haptic('left', 1, 250); haptic('right', 1, 250); }
   alertRoom(p.x, p.z);
   const reach = (x, y, z) => Math.hypot(x - p.x, z - p.z) < BARREL_RADIUS && hasLOS(c, _tmp.set(x, y, z));
@@ -1800,7 +1898,7 @@ function updateEnemies() {
       const aimAt = new V3(best.head.x, best.head.y - 0.35, best.head.z);
       spawnBullet(muzzle, aimAt.sub(muzzle).normalize(), BULLET_ENEMY, 'enemy', e, 0xff3355);
       starBurst(muzzle, 0xff9a6a, 7, 0.2, 0.08);
-      sfx.enemyShot();
+      sfx.enemyShot(muzzle);
       alertRoom(e.x, e.z, best.head.x, best.head.z);
     }
   }
@@ -1847,7 +1945,7 @@ function wander(e) {
   e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
   e.walking = true;
 }
-function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(); }
+function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(new V3(d.x, 1, d.z)); }
 const playing = () => state === 'running' || state === 'replay';
 function simStep() {
   tick++;
@@ -1878,7 +1976,7 @@ function simStep() {
   const guard = enemies.find((e) => e.guard);
   if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - guard.alertTick) * DT >= L.exec) {
     tracer(new V3(guard.x, 1.3, guard.z), new V3(hostage.pos.x, 0.9, hostage.pos.z), 0xff3b3b);
-    sfx.enemyShot();
+    sfx.enemyShot(new V3(guard.x, 1.4, guard.z));
     killHostage('Le garde a exécuté l’otage : l’assaut a été trop lent.');
   }
   if (!playing()) return;
@@ -2359,6 +2457,14 @@ renderer.setAnimationLoop(() => {
     while (acc >= DT && n++ < 8 && playing()) { simStep(); acc -= DT; }
   } else acc = 0;
   renderAlpha = playing() ? Math.min(1, acc / DT) : 1;
+  // vos propres pas (plus discrets, dans la tête)
+  camera.getWorldPosition(_myNow);
+  if (state === 'running' && liveActor && liveActor.alive) {
+    myStepAcc += Math.hypot(_myNow.x - _myLast.x, _myNow.z - _myLast.z);
+    if (myStepAcc > 0.8) { myStepAcc = 0; sfx.step(null, 0.22); }
+  } else myStepAcc = 0;
+  _myLast.copy(_myNow);
+  updateListener();
   for (const a of actors) { if (a.shotT > 0) a.shotT -= dt; if (!a.isLive) updateGhostVisual(a, dt); }
   // ennemis : position et cap lissés, animation selon le mouvement réel
   for (const e of enemies) {
@@ -2367,6 +2473,7 @@ renderer.setAnimationLoop(() => {
     const x = px + (e.x - px) * renderAlpha, z = pz + (e.z - pz) * renderAlpha;
     smoothMove(e.ch, x, z, pyaw + angDiff(e.yaw, pyaw) * renderAlpha, dt);
     e.g.position.x = x; e.g.position.z = z; e.g.rotation.y = e.ch.vyaw;
+    footstep(e.ch, x, z, dt, 0.5);
     if (e.stun > 0) e.ch.play('HandsUp', 0.15);
     else if (!locomotion(e.ch)) e.ch.play(e.target || e.alertTick !== null ? 'Aim' : 'Idle');
     // losange : rose au calme, jaune s'il a un doute, rouge s'il est alerté, blanc s'il est aveuglé
@@ -2455,6 +2562,6 @@ window.__breach = {
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
-  help: helpPanels, get liveActorRef() { return liveActor; }, drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
+  help: helpPanels, get liveActorRef() { return liveActor; }, get sounds() { return Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.map((b) => +b.duration.toFixed(2))])); }, playTest: (n) => play(n, { pos: new V3(1, 1.5, 0) }), drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
