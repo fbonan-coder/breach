@@ -319,16 +319,16 @@ export function createParticles(scene, renderer) {
     },
 
     // éclats de bois / caisse
-    wood(p, dir, n = 18) {
-      const cols = [0x9a6b3f, 0xb07a48, 0x7a5230, 0x5a3a20, 0xc89660];
+    wood(p, dir, n = 18, colors = null, dust = 0xc9a77c, spread = 0.3) {
+      const cols = colors || [0x9a6b3f, 0xb07a48, 0x7a5230, 0x5a3a20, 0xc89660];
       for (let i = 0; i < n; i++) {
         rdir(_v, dir, 1.2).multiplyScalar(rnd(1.5, 5)); _v.y = Math.abs(_v.y) + rnd(0.8, 3);
         const long = rnd(0.08, 0.3);
-        debris(i % 2 ? cubes : chips, _p.set(p.x + rnd(-0.3, 0.3), p.y + rnd(0, 0.5), p.z + rnd(-0.3, 0.3)), cols[i % cols.length], [rnd(0.02, 0.06), long, rnd(0.02, 0.06)], _v, rnd(2.5, 4));
+        debris(i % 2 ? cubes : chips, _p.set(p.x + rnd(-spread, spread), p.y + rnd(0, 0.5), p.z + rnd(-spread, spread)), cols[i % cols.length], [rnd(0.02, 0.06), long, rnd(0.02, 0.06)], _v, rnd(2.5, 4));
       }
       for (let i = 0; i < n; i++) {
         rdir(_v).multiplyScalar(rnd(0.3, 1.4));
-        emit(smoke, _p.set(p.x + rnd(-0.3, 0.3), p.y + rnd(0, 0.6), p.z + rnd(-0.3, 0.3)), _v, { T: rnd(0.7, 1.4), s0: 0.08, s1: rnd(0.35, 0.6), a: 0.45, c0: C(0xc9a77c), c1: C(0x8a7a66), drag: 3, grav: -0.15 });
+        emit(smoke, _p.set(p.x + rnd(-spread, spread), p.y + rnd(0, 0.6), p.z + rnd(-spread, spread)), _v, { T: rnd(0.7, 1.4), s0: 0.08, s1: rnd(0.35, 0.6), a: 0.45, c0: C(dust), c1: C(0x8a7a66), drag: 3, grav: -0.15 });
       }
     },
 

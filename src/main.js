@@ -66,8 +66,8 @@ const LEVELS = [
     rooms: [{ x0: -4, x1: 4, z0: -3, z1: 3, name: 'la pièce' }],
     walls: [
       seg(-4, -3, 4, -3), seg(-4, 3, -0.5, 3), seg(0.5, 3, 4, 3), seg(-4, -3, -4, 3), seg(4, -3, 4, 3),
-      [1.3, 0.3, 1.2, 0.6, 0.9],                                   // table basse
     ],
+    furniture: [{ type: 'table', x: 1.3, z: 0.3 }, { type: 'chaise', x: 1.3, z: -0.38 }, { type: 'chaise', x: 1.3, z: 1.0, r: 2 }, { type: 'armoire', x: -3.68, z: 0.8, r: 1 }, { type: 'plante', x: -3.6, z: 2.6 }],
     doors: [{ x: 0, z: 3, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' }],
     enemies: [
       { x: -2.2, z: -1.4, face: [-3, -2.2], guard: true },
@@ -108,6 +108,7 @@ const LEVELS = [
     ],
     hostage: [-4.2, -3.2],
     props: [{ type: 'caisse', x: -4.2, z: 2.8 }, { type: 'caisse', x: 3.9, z: 2.7 }, { type: 'baril', x: 3.8, z: -3.3 }, { type: 'caisse', x: 0.4, z: -2.9 }],
+    furniture: [{ type: 'canape', x: 0.6, z: 3.4, r: 2 }, { type: 'plante', x: 4.55, z: -1.0 }, { type: 'chaise', x: 2.0, z: -1.95, r: 2 }, { type: 'table', x: -4.2, z: 0.6, r: 1 }, { type: 'chaise', x: -3.55, z: 0.6, r: 3 }],
     spawns: [[-3.5, 6, 0]],
     plans: [[wp(-3.5, 4.8, [-3.5, 0]), wp(-3.5, 3.0, [2.8, 3.0]), wp(-3.0, 1.0, [1.5, 0.9]), wp(-2.6, -0.5, [-0.6, -2.8]), wp(-2.6, -1.9, [-3.2, -2.6]), wp(-3.4, -2.6, [-4.2, -3.2])]],
   },
@@ -130,8 +131,6 @@ const LEVELS = [
       seg(1, -1, 1, 3), seg(1, 4, 1, 5),                            // passage vers la salle est
       seg(3, -5, 3, -3.5), seg(3, -2.5, 3, -1),                     // entrée du bureau
       [-2.5, -3, 0.6, 0.6, WALL_H],                                 // pilier du hall
-      [4.8, -2.0, 1.2, 0.5, 0.9],                                   // bureau
-      [-3.5, 2.6, 1.4, 0.7, 0.9],                                   // table (salle ouest)
       [3.4, 1.2, 1.4, 0.5, 1.0],                                    // comptoir (salle est)
     ],
     doors: [
@@ -151,6 +150,7 @@ const LEVELS = [
       { type: 'baril', x: 1.5, z: -4.4 }, { type: 'baril', x: 5.3, z: 4.4 },
       { type: 'caisse', x: -2.2, z: 4.2 }, { type: 'caisse', x: 5.2, z: 0.2 }, { type: 'caisse', x: -4.8, z: -2.0 },
     ],
+    furniture: [{ type: 'bureau', x: 4.8, z: -2.0 }, { type: 'table', x: -3.5, z: 2.6 }, { type: 'chaise', x: -3.5, z: 2.0 }, { type: 'chaise', x: -3.5, z: 3.25, r: 2 }, { type: 'armoire', x: 5.65, z: 3.3, r: 3 }, { type: 'plante', x: -5.6, z: -4.6 }],
     spawns: [[0, 7.2, 0]],
     plans: [[
       wp(0, 5.8, [0, 0]), wp(0, 3.6, [-0.2, -3.2]), wp(0, 3.5, [4.5, 3.8]), wp(0, 2.0, [-4.5, 3.6]), wp(-1.7, 2.0, [-4.5, 3.2]), wp(-1.7, 1.8, [-5, 1.2]), wp(0, 1.6, [0, -2]),
@@ -165,7 +165,7 @@ const LEVELS = [
     walls: [
       seg(-5, -4, -3, -4), seg(-2, -4, 5, -4), seg(-5, 4, 5, 4), seg(-5, -4, -5, 4),
       seg(5, -4, 5, 1), seg(5, 2, 5, 4), seg(0, -4, 0, -1), seg(0, 0, 0, 4),
-      [-2.5, 0.8, 1.2, 0.6, 0.9], [2.2, 0.6, 0.9, 0.9, 1.1],
+      [2.2, 0.6, 0.9, 0.9, 1.1],
     ],
     doors: [
       { x: -2.5, z: -4, along: 'x', swing: -PI / 2, out: [0, -1], name: 'nord' },
@@ -180,6 +180,7 @@ const LEVELS = [
     ],
     hostage: [-4, 2.8],
     props: [{ type: 'caisse', x: -1.0, z: 2.9 }, { type: 'baril', x: 4.1, z: -3.3 }, { type: 'baril', x: 1.1, z: 3.2 }],
+    furniture: [{ type: 'table', x: -2.5, z: 0.8 }, { type: 'chaise', x: -2.5, z: 0.15 }, { type: 'chaise', x: -2.5, z: 1.45, r: 2 }, { type: 'armoire', x: 4.65, z: -1.0, r: 3 }, { type: 'plante', x: -4.6, z: -3.6 }],
     spawns: [[-2.5, -6.5, PI], [7.5, 1.5, PI / 2]],
     plans: [
       [wp(-2.5, -5.3, [-2.5, 0], true), wp(-2.5, -4.6, [-3, 1.2], false, true), wp(-2.5, -2.6, [-3.4, 1.8]), wp(-1.6, -0.8, [-3.4, 1.8]), wp(-3.6, -0.2, [-3.4, 1.8]), wp(-3.4, 2.0, [-4, 2.8])],
@@ -198,7 +199,7 @@ const LEVELS = [
     walls: [
       seg(-8, -6, -5.5, -6), seg(-4.5, -6, 8, -6), seg(-8, 6, 0, 6), seg(1, 6, 8, 6), seg(-8, -6, -8, 6),
       seg(8, -6, 8, -0.5), seg(8, 0.5, 8, 6), seg(-2, -6, -2, 1), seg(-2, 2, -2, 6), seg(3, -6, 3, -3), seg(3, -2, 3, 6),
-      [0.2, 1.0, 0.7, 0.7, WALL_H], [-4.5, 0.5, 1.4, 0.7, 0.9], [5.8, 1.8, 1.0, 1.0, 1.1], [6.2, -3.2, 1.4, 0.6, 1.0],
+      [0.2, 1.0, 0.7, 0.7, WALL_H], [5.8, 1.8, 1.0, 1.0, 1.1],
     ],
     doors: [
       { x: -5, z: -6, along: 'x', swing: -PI / 2, out: [0, -1], name: 'nord' },
@@ -223,6 +224,7 @@ const LEVELS = [
       { type: 'baril', x: 6.0, z: -5.0 }, { type: 'baril', x: 1.6, z: -5.2 },
       { type: 'caisse', x: -6.9, z: -3.2 }, { type: 'caisse', x: 2.4, z: 2.9 }, { type: 'caisse', x: 5.6, z: 3.7 },
     ],
+    furniture: [{ type: 'table', x: -4.5, z: 0.5 }, { type: 'chaise', x: -4.5, z: -0.15 }, { type: 'bureau', x: 6.2, z: -3.2 }, { type: 'armoire', x: -0.5, z: -5.65 }, { type: 'plante', x: -7.5, z: -5.5 }],
     spawns: [[-5, -8.5, PI], [0.5, 8.5, 0], [10.5, 0, PI / 2]],
     plans: [
       [wp(-5, -6.6, [-5.6, 2.2], true, true), wp(-5, -4.6, [-6.2, 3.2]), wp(-4.2, -1.2, [-6.2, 3.6]), wp(-6.4, -0.4, [-6.2, 3.6]), wp(-6.4, 3.8, [-7, 4.6])],
@@ -250,8 +252,6 @@ const LEVELS = [
       seg(3, -9, 3, -6.5), seg(3, -5.5, 3, -1),                             // porte du bureau
       [-3.5, -5, 0.6, 0.6, WALL_H],                                         // pilier
       [-1, -7, 3.0, 0.6, 1.1],                                              // étagère basse
-      [5.5, -4, 1.4, 0.5, 0.9],                                             // bureau
-      [5.4, 4.5, 1.4, 0.6, 0.9],                                            // table de la salle de repos
     ],
     doors: [
       { x: 0, z: 9, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
@@ -273,9 +273,10 @@ const LEVELS = [
     hostage: [5.9, -8.2],
     mines: [[0.35, 2.6], [-0.4, 0.4], [-0.5, -2.5], [2.2, -6.2]],
     props: [
-      { type: 'caisse', x: -5.5, z: -2.2 }, { type: 'caisse', x: 1.8, z: -3.0 }, { type: 'caisse', x: -6, z: -7.9 },
+      { type: 'caisse', x: -5.5, z: -2.2 }, { type: 'caisse', x: 1.8, z: -3.0 }, { type: 'caisse', x: -4.0, z: -6.0 },
       { type: 'baril', x: -5, z: -7.8 }, { type: 'baril', x: 2.2, z: -8.2 }, { type: 'caisse', x: 6.2, z: 8.2 },
     ],
+    furniture: [{ type: 'bureau', x: 5.5, z: -4 }, { type: 'table', x: 5.4, z: 4.5 }, { type: 'chaise', x: 5.4, z: 3.85 }, { type: 'chaise', x: 5.4, z: 5.15, r: 2 }, { type: 'canape', x: 3.55, z: 3.0, r: 1 }, { type: 'plante', x: -2.6, z: 8.6 }, { type: 'chaise', x: -2.65, z: 7.2, r: 1 }, { type: 'armoire', x: -6.65, z: -6, r: 1 }, { type: 'plante', x: 6.6, z: -1.4 }],
     spawns: [[0, 10.6, 0]],
     plans: [[
       wp(0, 9.6, [0, 6]), wp(0, 7.2, [-2, 6.2]), wp(1.5, 7.4, [5, 7]), wp(0, 4.6, [0, 0]), wp(0, 3.6, [0, 1]),
@@ -303,8 +304,7 @@ const LEVELS = [
       seg(-5, -4, -4, -4), seg(-3, -4, -0.5, -4), seg(0.5, -4, 3, -4), seg(4, -4, 9, -4),
       seg(-2, -8, -2, -4), seg(2, -8, 2, -4),
       seg(5, -4, 5, -0.5), seg(5, 0.5, 5, 8),                              // salon | cuisine (verrouillée)
-      [-2.5, 2, 1.6, 0.6, 1.0], [2.5, 4.5, 0.6, 1.6, 1.0], [0, 1, 0.6, 0.6, WALL_H],
-      [-7, -5, 1.2, 0.6, 0.9], [7, 2, 1.4, 0.6, 1.0], [6.5, -6.5, 1.4, 0.5, 0.9],
+      [0, 1, 0.6, 0.6, WALL_H],
     ],
     doors: [
       { x: -9, z: -2, along: 'z', swing: PI / 2, out: [-1, 0], name: 'ouest', locked: true },
@@ -336,6 +336,7 @@ const LEVELS = [
       { type: 'caisse', x: -4.2, z: -7.2 }, { type: 'baril', x: -8.2, z: 7.2 }, { type: 'caisse', x: -6.2, z: 2.5 },
       { type: 'baril', x: 4.2, z: 7.2 }, { type: 'caisse', x: 8.2, z: -2.8 }, { type: 'caisse', x: -1.2, z: 5.0 },
     ],
+    furniture: [{ type: 'canape', x: -2.5, z: 2 }, { type: 'canape', x: 2.5, z: 4.5, r: 1 }, { type: 'table', x: -7, z: -5 }, { type: 'chaise', x: -7, z: -4.35, r: 2 }, { type: 'table', x: 8.1, z: 0.9 }, { type: 'chaise', x: 8.1, z: 0.25 }, { type: 'bureau', x: 6.2, z: -6.5 }, { type: 'armoire', x: -4.65, z: -5.6, r: 1 }, { type: 'plante', x: -4.6, z: 7.5 }, { type: 'plante', x: 4.55, z: -3.5 }],
     spawns: [[-10.6, -2, -PI / 2], [10.6, 5, PI / 2]],
     plans: [
       [wp(-10, -2, [-7, -2], true), wp(-8.2, -2, [-7, -6.5]), wp(-7.4, -2.6, [-7, -6.5]), wp(-6.6, 0, [-7.5, 5]),
@@ -343,7 +344,7 @@ const LEVELS = [
         wp(0, -5.0, [1.2, -5.6]), wp(0.3, -5.9, [0, -6.8])],
       [wp(10, 5, [7, 5], true), wp(8.2, 5, [6.5, 6.5]), wp(7, 1.2, [7.2, -2.5]), wp(6.2, 0, [2.2, -1.5]),
         wp(3.6, 0, [2.2, -1.5]), wp(3.5, -3.0, [4.5, -6]), wp(3.5, -4.8, [7.5, -7]), wp(3.5, -3.0, [0, -3]),
-        wp(1.4, -3.0, [0, -6]), wp(0.2, -5.0, [1.2, -5.6]), wp(0.4, -5.9, [0, -6.8])],
+        wp(1.4, -3.0, [0, -6]), wp(0.1, -3.2, [0, -6]), wp(0.1, -5.0, [1.2, -5.6]), wp(0.4, -5.9, [0, -6.8])],
     ],
   },
 ];
@@ -430,6 +431,66 @@ scene.add(farGrid);
 const levelGroup = new THREE.Group();
 scene.add(levelGroup);
 let wallMeshes = [], wallBoxes = [], doors = [], enemies = [], props = [], scan = null;
+// ---- mobilier destructible : chaque meuble = une boîte de collision invisible (balles, vue, déplacements)
+// qui porte le modèle low poly ; il casse après quelques balles
+const FURN_MAT = {};
+const fmat = (c) => FURN_MAT[c] || (FURN_MAT[c] = new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.85 }));
+function fbox(g, w, h, d, c, x, y, z, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fmat(c));
+  m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m;
+}
+const FURNITURE = {
+  table: { w: 1.2, d: 0.7, h: 0.76, hp: 3, cols: [0x8a5a36, 0xa06b42, 0x6e4529], dust: 0xc9a77c, build(g) {
+    fbox(g, 1.2, 0.06, 0.7, 0x8a5a36, 0, 0.73, 0);
+    for (const [x, z] of [[-0.54, -0.29], [0.54, -0.29], [-0.54, 0.29], [0.54, 0.29]]) fbox(g, 0.06, 0.7, 0.06, 0x6e4529, x, 0.35, z);
+  } },
+  bureau: { w: 1.4, d: 0.6, h: 0.78, hp: 4, cols: [0x5b4636, 0x75604c, 0x3a2e24, 0x9aa3ad], dust: 0xb8a48c, build(g) {
+    fbox(g, 1.4, 0.06, 0.6, 0x75604c, 0, 0.75, 0);
+    fbox(g, 0.45, 0.72, 0.56, 0x5b4636, 0.45, 0.36, 0);
+    for (const y of [0.2, 0.45, 0.62]) fbox(g, 0.4, 0.015, 0.02, 0x3a2e24, 0.45, y, 0.285);
+    fbox(g, 0.05, 0.72, 0.56, 0x5b4636, -0.67, 0.36, 0);
+    fbox(g, 0.42, 0.28, 0.03, 0x22262c, -0.15, 0.95, -0.12);      // écran
+    fbox(g, 0.05, 0.12, 0.05, 0x22262c, -0.15, 0.82, -0.12);
+    fbox(g, 0.36, 0.02, 0.13, 0x3a4048, -0.15, 0.79, 0.12);       // clavier
+  } },
+  chaise: { w: 0.46, d: 0.46, h: 0.9, hp: 2, cols: [0x6b4426, 0x8a5a36], dust: 0xc9a77c, build(g) {
+    fbox(g, 0.44, 0.05, 0.44, 0x8a5a36, 0, 0.46, 0);
+    fbox(g, 0.44, 0.42, 0.04, 0x6b4426, 0, 0.7, -0.2);
+    for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) fbox(g, 0.04, 0.45, 0.04, 0x6b4426, x, 0.225, z);
+  } },
+  canape: { w: 1.9, d: 0.85, h: 0.85, hp: 4, cols: [0x4f6d8a, 0x3e5872, 0x6d89a6, 0x2e2a26], dust: 0x8ea3b8, build(g) {
+    fbox(g, 1.9, 0.3, 0.85, 0x3e5872, 0, 0.25, 0);
+    fbox(g, 1.9, 0.5, 0.2, 0x3e5872, 0, 0.6, -0.33);
+    for (const x of [-0.88, 0.88]) fbox(g, 0.16, 0.5, 0.85, 0x3e5872, x, 0.4, 0);
+    for (const x of [-0.42, 0.42]) fbox(g, 0.8, 0.14, 0.62, 0x4f6d8a, x, 0.47, 0.08);
+    for (const x of [-0.42, 0.42]) fbox(g, 0.78, 0.36, 0.14, 0x6d89a6, x, 0.66, -0.2);
+    for (const x of [-0.85, 0.85]) fbox(g, 0.06, 0.1, 0.06, 0x2e2a26, x, 0.05, 0.36);
+  } },
+  armoire: { w: 1.0, d: 0.4, h: 1.95, hp: 4, cols: [0x7a5232, 0x5a3a20, 0xc0392b, 0x2f6fa8, 0xe0b040, 0x3e8a4e], dust: 0xc9a77c, build(g) {
+    fbox(g, 1.0, 1.95, 0.04, 0x5a3a20, 0, 0.975, -0.18);
+    for (const x of [-0.48, 0.48]) fbox(g, 0.04, 1.95, 0.4, 0x7a5232, x, 0.975, 0);
+    const bc = [0xc0392b, 0x2f6fa8, 0xe0b040, 0x3e8a4e, 0x8e5aa8, 0xd9d4c7];
+    for (const [k, y] of [0.03, 0.5, 0.98, 1.46, 1.93].entries()) {
+      fbox(g, 0.94, 0.035, 0.38, 0x7a5232, 0, y, 0);
+      if (k === 4) break;
+      let x = -0.44;
+      for (let i = 0; x < 0.4; i++) {             // une rangée de livres, tailles variées (déterministe)
+        const bw = 0.035 + ((i * 37 + k * 11) % 5) * 0.012, bh = 0.26 + ((i * 13 + k * 7) % 4) * 0.035;
+        fbox(g, bw, bh, 0.26, bc[(i + k * 2) % bc.length], x + bw / 2, y + 0.02 + bh / 2, 0.02, ((i * 7) % 5 === 0) ? 0.12 : 0);
+        x += bw + 0.008;
+      }
+    }
+  } },
+  plante: { w: 0.45, d: 0.45, h: 1.3, hp: 1, cols: [0xb5653d, 0x8f4a2a, 0x4c8a3c, 0x6aae4f, 0x3a6e2e], dust: 0x9c7b5a, build(g) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.4, 8), fmat(0xb5653d)); pot.position.y = 0.2; g.add(pot);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 8), fmat(0x3a2a1e)); soil.position.y = 0.39; g.add(soil);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, leaf = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.65, 4), fmat(i % 2 ? 0x4c8a3c : 0x6aae4f));
+      leaf.position.set(Math.cos(a) * 0.1, 0.72 + (i % 3) * 0.08, Math.sin(a) * 0.1);
+      leaf.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); g.add(leaf);
+    }
+  } },
+};
 function buildLevelGeometry() {
   const [x0, x1, z0, z1] = L.bounds, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0x06263a, transparent: true, opacity: 0.6 }));
@@ -501,8 +562,23 @@ function buildLevelGeometry() {
     return { x, z, i, g, led, alive: true, mine: true };
   });
   // décor destructible : caisses (3 balles) et barils explosifs (1 balle)
-  props = (L.props || []).map((d) => {
+  props = (L.props || []).concat(L.furniture || []).map((d) => {
     let mesh;
+    const F = FURNITURE[d.type];
+    if (F) {
+      // r : rotation (en quarts de tour) — la boîte de collision suit
+      const q = ((d.r || 0) % 4 + 4) % 4, sw = q % 2 ? F.d : F.w, sd = q % 2 ? F.w : F.d;
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(sw, F.h, sd), new THREE.MeshBasicMaterial({ visible: false }));
+      mesh.position.set(d.x, F.h / 2, d.z);
+      const g = new THREE.Group();
+      F.build(g);
+      g.rotation.y = q * Math.PI / 2; g.position.y = -F.h / 2;
+      mesh.add(g);
+      const prop = { ...d, F, mesh, maxHp: F.hp, hp: 0, alive: true, box: { minX: d.x - sw / 2, maxX: d.x + sw / 2, minZ: d.z - sd / 2, maxZ: d.z + sd / 2 } };
+      mesh.userData.prop = prop;
+      levelGroup.add(mesh);
+      return prop;
+    }
     if (d.type === 'caisse') {
       mesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshStandardMaterial({ color: 0x9a6b3f, flatShading: true, roughness: 0.9 }));
       mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x4a2f18 })));
@@ -2210,6 +2286,9 @@ function damageProp(p, at, dir) {
   if (p.type === 'caisse') {
     PFX.wood(at, dir, 7);
     sfx.thwack(at);
+  } else if (p.F) {
+    PFX.wood(at, dir, 6, p.F.cols, p.F.dust, 0.1);
+    if (p.type === 'canape') PFX.puff(at, p.F.cols[0], 8); else sfx.thwack(at);
   }
   if (p.hp <= 0) destroyProp(p, dir);
 }
@@ -2218,6 +2297,17 @@ function destroyProp(p, dir = null) {
   p.alive = false;
   p.mesh.visible = false;
   const c = new V3(p.x, 0.5, p.z);
+  if (p.F) {
+    // meuble : il part en morceaux à ses couleurs (livres, coussins, feuilles…)
+    const big = p.F.w * p.F.d * p.F.h;
+    const n = Math.round(Math.min(70, 18 + big * 45));
+    PFX.wood(new V3(p.x, p.F.h * 0.4, p.z), dir || new V3(0, 1, 0), n, p.F.cols, p.F.dust, Math.min(0.9, Math.max(p.F.w, p.F.d) / 2));
+    if (p.type === 'canape') PFX.puff(new V3(p.x, 0.5, p.z), p.F.cols[0], 30);
+    starBurst(new V3(p.x, p.F.h * 0.6, p.z), 0xffd28a, 10, 0.5, 0.25);
+    comicPop(new V3(p.x, p.F.h + 0.3, p.z), '#ffe14d', p.type === 'plante' ? 'PLOC !' : p.type === 'armoire' ? 'CRAAC !' : 'CRAC !');
+    sfx.crash(c);
+    return;
+  }
   if (p.type === 'caisse') {
     PFX.wood(new V3(p.x, 0.2, p.z), dir || new V3(0, 1, 0), 45);
     starBurst(c, 0xffd28a, 12, 0.5, 0.25);
@@ -3223,6 +3313,18 @@ charsLoading.then(() => {
 
 // accès debug / tests
 window.__breach = {
+  checkLevel() {
+    const out = [];
+    team().forEach((_, i) => { const pts = planPoints(i); for (let k = 1; k < pts.length; k++) if (!segmentClear(pts[k - 1], pts[k])) out.push(['plan', i, k, pts[k - 1].x, pts[k - 1].z, pts[k].x, pts[k].z]); });
+    const inBox = (x, z, m = 0.3) => props.filter((p) => x > p.box.minX - m && x < p.box.maxX + m && z > p.box.minZ - m && z < p.box.maxZ + m).map((p) => p.type);
+    for (const e of enemies) if (!e.reinf) { const x = e.home ? e.home[0] : e.x, z = e.home ? e.home[1] : e.z; const b = inBox(x, z); if (b.length) out.push(['ennemi', x, z, b]); }
+    for (const e of enemies) if (e.pts) for (const [x, z] of e.pts) { const b = inBox(x, z); if (b.length) out.push(['patrouille', x, z, b]); }
+    const hb = inBox(hostage.pos.x, hostage.pos.z); if (hb.length) out.push(['otage', hb]);
+    for (const m of mines) { const b = inBox(m.x, m.z, 0.1); if (b.length) out.push(['mine', m.x, m.z, b]); }
+    for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) { const a = props[i].box, b = props[j].box; if (a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ) out.push(['chevauchement', props[i].type, props[j].type]); }
+    for (const p of props) for (const w of wallBoxes) if (p.box.minX < w.maxX && w.minX < p.box.maxX && p.box.minZ < w.maxZ && w.minZ < p.box.maxZ) out.push(['mur', p.type, p.x, p.z]);
+    return out;
+  },
   act, hostage, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get mines() { return mines; }, get props() { return props; },
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },

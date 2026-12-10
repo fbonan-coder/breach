@@ -27,6 +27,10 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 - **Mines** : discrètes, au ras du sol, invisibles sur la maquette. Marcher dessus tue ; une balle les fait sauter de loin. Les agents du plan abattent celles qu'ils repèrent.
 - **Niveaux 6 et 7** : l'entrepôt (seul, couloir miné, porte verrouillée) et la résidence (binôme, deux portes verrouillées et une chambre forte, cinq mines).
 
+## Mobilier destructible
+
+Tables, chaises, bureaux (avec écran), canapés, bibliothèques et plantes dans tous les niveaux. Chaque meuble bloque les balles, la vue et le passage, et casse après quelques balles (chaise 2, table 3, bureau / canapé / bibliothèque 4, plante 1) en éclats à ses couleurs ; un baril qui explose les emporte aussi.
+
 ## Mode discret
 
 Bouton B (VR) ou touche V : vous vissez un silencieux sur les deux pistolets. Le coup de feu n'alerte plus la pièce ; une balle qui frappe un mur fait seulement douter les ennemis proches, et un ennemi abattu ne donne l'alerte que si un camarade le voit tomber.
