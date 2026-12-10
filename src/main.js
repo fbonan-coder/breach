@@ -265,11 +265,25 @@ camera.rotation.order = 'YXZ';
 const V3 = THREE.Vector3;
 // éclairage des personnages et du décor (les hologrammes, eux, ne dépendent pas de la lumière)
 const PFX = createParticles(scene, renderer);
-scene.add(new THREE.HemisphereLight(0xe6eeff, 0x50586a, 2.6));
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(4, 10, 6);
-scene.add(sun);
+// rendu des personnages : 'soft' (mat, ombres douces, façon rendu Blender) ou 'toon' (aplats + contour BD)
+const QS = new URLSearchParams(location.search);
+const CHAR_STYLE = QS.get('style') === 'toon' ? 'toon' : 'soft';
+const ENEMY_FACE = QS.get('face') || 'visage';     // 'cagoule' : variante avec cagoule
+if (CHAR_STYLE === 'toon') {
+  scene.add(new THREE.HemisphereLight(0xe6eeff, 0x50586a, 2.6));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(4, 10, 6);
+  scene.add(sun);
+} else {
+  // ciel gris clair, sol plus chaud et sombre, une lumière principale douce et un léger contre-jour
+  scene.add(new THREE.HemisphereLight(0xeef2f8, 0x7a7068, 2.9));
+  const key = new THREE.DirectionalLight(0xfff4ea, 1.5);
+  key.position.set(-3, 8, 6);
+  const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9);
+  rim.position.set(4, 5, -7);
+  scene.add(key, rim);
+}
 
 // ---- style hologramme : remplissage très transparent + arêtes lumineuses
 const CYAN = 0x22d3ee, RED = 0xff3355;
@@ -503,11 +517,27 @@ const TOON_RAMP = (() => {
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
   return t;
 })();
+// matière mate des personnages, avec une courbe douce façon rendu Blender (« Filmic ») :
+// un peu plus clair, un peu moins saturé, hautes lumières adoucies
+function softMat(color, map = null, vertexColors = false) {
+  const m = new THREE.MeshLambertMaterial({ color, map, vertexColors });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `
+      { vec3 c = gl_FragColor.rgb * 1.35;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(l), c, 0.9);
+        gl_FragColor.rgb = c / (1.0 + c * 0.45) * 1.15; }
+      #include <tonemapping_fragment>`);
+  };
+  return m;
+}
 function toonify(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     const old = o.material;
-    o.material = new THREE.MeshToonMaterial({ color: old.color.clone().multiplyScalar(1.35), map: old.map || null, gradientMap: TOON_RAMP, vertexColors: old.vertexColors });
+    o.material = CHAR_STYLE === 'toon'
+      ? new THREE.MeshToonMaterial({ color: old.color.clone().multiplyScalar(1.35), map: old.map || null, gradientMap: TOON_RAMP, vertexColors: old.vertexColors })
+      : softMat(old.color.clone(), old.map || null, old.vertexColors);
     o.material.name = old.name;
     addONormal(o.geometry);
   });
@@ -570,13 +600,13 @@ function makeCharacter(kind) {
   // contour BD : une copie de chaque maillage, gonflée et vue de dos, en noir
   const meshes = [];
   obj.traverse((o) => { if (o.isMesh) meshes.push(o); });
-  for (const m of meshes) {
+  for (const m of CHAR_STYLE === 'toon' ? meshes : []) {
     const o = m.clone();
     o.material = m.isSkinnedMesh ? OUTLINE : OUTLINE_THIN;
     o.frustumCulled = false;
     m.parent.add(o);
   }
-  const gear = kind === 'mechant' ? balaclava(obj) : null;
+  const gear = kind === 'mechant' && ENEMY_FACE === 'cagoule' ? balaclava(obj) : null;
   const wrap = new THREE.Group();
   wrap.add(obj, blobShadow(kind === 'otage' ? 0.4 : 0.45));
   const mixer = new THREE.AnimationMixer(obj);
@@ -605,10 +635,11 @@ function makeCharacter(kind) {
   return ch;
 }
 // ---- tête du méchant : cagoule tricotée, fente des yeux, regard noir, sourcils froncés
+const gearMat = (c) => CHAR_STYLE === 'toon' ? new THREE.MeshToonMaterial({ color: c, gradientMap: TOON_RAMP }) : softMat(new THREE.Color(c));
 const GEAR_MAT = {
-  knit: new THREE.MeshToonMaterial({ color: 0x33373f, gradientMap: TOON_RAMP }),
-  rib: new THREE.MeshToonMaterial({ color: 0x272a31, gradientMap: TOON_RAMP }),
-  skin: new THREE.MeshToonMaterial({ color: 0xf0b98c, gradientMap: TOON_RAMP }),
+  knit: gearMat(0x2c3037),
+  rib: gearMat(0x23262c),
+  skin: gearMat(0xd9a27a),
   white: new THREE.MeshBasicMaterial({ color: 0xf4f1ea }),
   dark: new THREE.MeshBasicMaterial({ color: 0x14161b }),
   mouth: new THREE.MeshBasicMaterial({ color: 0x5a2a26 }),
@@ -645,10 +676,12 @@ function balaclava(obj) {
   box(0.046, 0.007, 0.004, GEAR_MAT.mouth, 0, 0.06, 0.143, -0.06);
   head.add(g);
   // contour BD autour de la cagoule seulement (les petits détails restent nets)
-  addONormal(hood.geometry);
-  const o = hood.clone(); o.material = OUTLINE; hood.add(o); o.position.set(0, 0, 0);
-  addONormal(roll.geometry);
-  const o2 = roll.clone(); o2.material = OUTLINE_THIN; roll.add(o2); o2.position.set(0, 0, 0);
+  if (CHAR_STYLE === 'toon') {
+    addONormal(hood.geometry);
+    const o = hood.clone(); o.material = OUTLINE; hood.add(o); o.position.set(0, 0, 0);
+    addONormal(roll.geometry);
+    const o2 = roll.clone(); o2.material = OUTLINE_THIN; roll.add(o2); o2.position.set(0, 0, 0);
+  }
   return { g, eyes };
 }
 // clignement des yeux
