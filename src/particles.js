@@ -9,11 +9,13 @@ const VERT = `
 attribute float aSize;
 attribute float aAlpha;
 attribute vec3 aColor;
+attribute float aSeed;
 uniform float uScale;
 varying float vAlpha;
 varying vec3 vColor;
+varying float vSeed;
 void main() {
-  vColor = aColor;
+  vColor = aColor; vSeed = aSeed;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   // s'efface tout près des yeux (confort en VR) et taille plafonnée (coût de remplissage sur le Quest)
@@ -22,7 +24,7 @@ void main() {
 }`;
 // disque doux à deux tons (cœur plus clair), pour rester dans l'esprit cel-shading
 const FRAG_FIRE = `
-varying float vAlpha; varying vec3 vColor;
+varying float vAlpha; varying vec3 vColor; varying float vSeed;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   if (d > 1.0) discard;
@@ -31,23 +33,31 @@ void main() {
   gl_FragColor = vec4(c * a, a);
 }`;
 const FRAG_SMOKE = `
-varying float vAlpha; varying vec3 vColor;
+varying float vAlpha; varying vec3 vColor; varying float vSeed;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec2 p = gl_PointCoord - 0.5;
-  float d = length(p) * 2.0;
+  // rotation propre à chaque bouffée, bords irréguliers en volutes
+  float a0 = vSeed * 6.283; p = mat2(cos(a0), -sin(a0), sin(a0), cos(a0)) * p;
+  vec2 q = p * 3.2 + vSeed * 17.0;
+  float nz = n(q) * 0.65 + n(q * 2.1) * 0.35;
+  float d = length(p) * 2.0 + (nz - 0.5) * 0.55;
   if (d > 1.0) discard;
-  float a = smoothstep(1.0, 0.7, d) * vAlpha;
-  float shade = 0.82 + 0.18 * step(0.0, -p.y - p.x * 0.4);   // ombre douce, façon BD
+  float a = smoothstep(1.0, 0.35, d) * (0.65 + 0.35 * nz) * vAlpha;
+  float shade = 0.78 + 0.3 * clamp(0.5 - (gl_PointCoord.y - 0.5) * 1.2 + (nz - 0.5) * 0.4, 0.0, 1.0);   // éclairée par le haut
   gl_FragColor = vec4(vColor * shade, a);
 }`;
 
 function makeCloud(N, additive) {
   const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N), seed = new Float32Array(N);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1).setUsage(THREE.DynamicDrawUsage));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uScale: { value: 500 } }, vertexShader: VERT,
@@ -60,7 +70,7 @@ function makeCloud(N, additive) {
   pts.frustumCulled = false;
   pts.renderOrder = additive ? 6 : 5;
   const s = {
-    pts, N, pos, col, size, alpha, next: 0, live: 0,
+    pts, N, pos, col, size, alpha, seed, next: 0, live: 0,
     vel: new Float32Array(N * 3), life: new Float32Array(N), T: new Float32Array(N),
     s0: new Float32Array(N), s1: new Float32Array(N), a0: new Float32Array(N),
     c0: new Float32Array(N * 3), c1: new Float32Array(N * 3),
@@ -81,6 +91,7 @@ function emit(s, p, v, o) {
   s.c1[j] = c1.r; s.c1[j + 1] = c1.g; s.c1[j + 2] = c1.b;
   s.grav[i] = o.grav || 0; s.drag[i] = o.drag || 0;
   s.alpha[i] = o.a; s.size[i] = o.s0;
+  s.seed[i] = Math.random(); s.pts.geometry.attributes.aSeed.needsUpdate = true;
 }
 
 function stepCloud(s, dt, fadeIn) {
@@ -122,8 +133,8 @@ function makeDebris(N, geo) {
 }
 
 export function createParticles(scene, renderer) {
-  const fire = makeCloud(2500, true);
-  const smoke = makeCloud(2000, false);
+  const fire = makeCloud(3000, true);
+  const smoke = makeCloud(5000, false);
   const cubes = makeDebris(700, new THREE.BoxGeometry(1, 1, 1));
   const chips = makeDebris(700, new THREE.TetrahedronGeometry(0.75));
   scene.add(fire.pts, smoke.pts, cubes.m, chips.m);
@@ -133,7 +144,7 @@ export function createParticles(scene, renderer) {
   scene.add(flashLight);
   let flashT = 0;
 
-  let bounds = [-50, 50, -50, 50];
+  let bounds = [-50, 50, -50, 50], ambAcc = 0;
   const C = (h) => new THREE.Color(h);
   const _v = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -176,6 +187,7 @@ export function createParticles(scene, renderer) {
         if (pool.p[j + 2] < bounds[2] + 0.05) { pool.p[j + 2] = bounds[2] + 0.05; pool.v[j + 2] = Math.abs(pool.v[j + 2]) * 0.4; }
         if (pool.p[j + 2] > bounds[3] - 0.05) { pool.p[j + 2] = bounds[3] - 0.05; pool.v[j + 2] = -Math.abs(pool.v[j + 2]) * 0.4; }
         }
+        if (pool.inB[i] && pool.p[j + 1] > 2.9) { pool.p[j + 1] = 2.9; pool.v[j + 1] = -Math.abs(pool.v[j + 1]) * 0.3; }
         if (pool.p[j + 1] < half) {
           pool.p[j + 1] = half;
           pool.v[j + 1] = Math.abs(pool.v[j + 1]) * 0.3; pool.v[j] *= 0.55; pool.v[j + 2] *= 0.55;
@@ -209,9 +221,20 @@ export function createParticles(scene, renderer) {
         rdir(_v, dir, 1.2).multiplyScalar(rnd(3, 7));
         emit(fire, p, _v, { T: rnd(0.15, 0.3), s0: 0.025, s1: 0.01, a: 1, c0: hot, c1: C(0xff5020), grav: 6 });
       }
+      // jet de fumée devant le canon, puis volutes qui traînent et montent lentement
+      for (let i = 0; i < 9; i++) {
+        _v.copy(dir).multiplyScalar(rnd(1, 4)); _v.x += rnd(-0.3, 0.3); _v.y += rnd(-0.1, 0.3); _v.z += rnd(-0.3, 0.3);
+        emit(smoke, _p.copy(p).addScaledVector(dir, rnd(0.02, 0.1)), _v, { T: rnd(1, 2), s0: rnd(0.05, 0.09), s1: rnd(0.35, 0.6), a: 0.5, c0: C(0xeeeef0), c1: C(0xaeb2ba), drag: 4.5, grav: -0.15 });
+      }
       for (let i = 0; i < 6; i++) {
-        _v.copy(dir).multiplyScalar(rnd(0.4, 1.4)); _v.y += rnd(0.1, 0.4); _v.x += rnd(-0.15, 0.15); _v.z += rnd(-0.15, 0.15);
-        emit(smoke, _p.copy(p).addScaledVector(dir, rnd(0.02, 0.15)), _v, { T: rnd(0.7, 1.4), s0: rnd(0.04, 0.07), s1: rnd(0.2, 0.35), a: 0.35, c0: C(0xc8c8cc), c1: C(0x8a8e96), drag: 2.5, grav: -0.25 });
+        _v.set(rnd(-0.12, 0.12), rnd(0.08, 0.3), rnd(-0.12, 0.12));
+        emit(smoke, _p.copy(p).addScaledVector(dir, rnd(-0.1, 0.05)), _v, { T: rnd(3.5, 6.5), s0: rnd(0.04, 0.06), s1: rnd(0.35, 0.6), a: 0.3, c0: C(0xdde1e6), c1: C(0xa4aab2), drag: 0.8, grav: -0.07 });
+      }
+      // évents latéraux
+      _v.set(dir.z, 0, -dir.x).normalize();
+      for (let i = 0; i < 4; i++) {
+        const sd = i % 2 ? 1 : -1;
+        emit(fire, p, _p.copy(_v).multiplyScalar(sd * rnd(1.5, 3)).addScaledVector(dir, rnd(0.5, 1.5)), { T: rnd(0.04, 0.08), s0: rnd(0.05, 0.08), s1: 0.02, a: 0.9, c0: core, c1: hot, drag: 10 });
       }
       // douille
       _v.set(dir.z, 0, -dir.x).normalize().multiplyScalar(rnd(1.2, 2)); _v.y = rnd(1.5, 2.5);
@@ -227,14 +250,20 @@ export function createParticles(scene, renderer) {
         rdir(_v, n, 0.9).multiplyScalar(rnd(2, 6));
         emit(fire, p, _v, { T: rnd(0.2, 0.45), s0: rnd(0.02, 0.035), s1: 0.008, a: 1, c0: C(enemy ? 0xffa070 : 0xfff0a0), c1: C(0xff6020), grav: 9, drag: 1 });
       }
-      for (let i = 0; i < 7; i++) {
-        rdir(_v, n, 0.6).multiplyScalar(rnd(0.3, 1.2));
-        emit(smoke, p, _v, { T: rnd(0.6, 1.2), s0: 0.05, s1: rnd(0.25, 0.4), a: 0.45, c0: C(0xb8c2cc), c1: C(0x7c8590), drag: 3, grav: -0.1 });
+      // jet de poussière qui gicle du mur…
+      for (let i = 0; i < 10; i++) {
+        rdir(_v, n, 0.35).multiplyScalar(rnd(1.5, 4.5));
+        emit(smoke, p, _v, { T: rnd(0.6, 1.2), s0: 0.04, s1: rnd(0.2, 0.35), a: 0.75, c0: C(0xf0ece4), c1: C(0xb8b4ac), drag: 6, grav: 0.4 });
       }
-      for (let i = 0; i < 5; i++) {
-        rdir(_v, n, 0.8).multiplyScalar(rnd(1.5, 3.5));
-        const s = rnd(0.015, 0.035);
-        debris(chips, p, i % 2 ? 0x9fb4c4 : 0x6f7f8c, [s, s, s], _v, rnd(1, 2));
+      // …puis un nuage qui gonfle, retombe un peu et reste en suspension
+      for (let i = 0; i < 12; i++) {
+        rdir(_v, n, 0.8).multiplyScalar(rnd(0.2, 0.9));
+        emit(smoke, _p.copy(p).addScaledVector(n, rnd(0.02, 0.15)), _v, { T: rnd(3, 6), s0: rnd(0.07, 0.12), s1: rnd(0.6, 1.0), a: 0.45, c0: C(0xe2ded8), c1: C(0xa2a7ae), drag: 2.2, grav: 0.04 });
+      }
+      for (let i = 0; i < 12; i++) {
+        rdir(_v, n, 0.8).multiplyScalar(rnd(1.5, 4.5));
+        const s = rnd(0.012, 0.04);
+        debris(i % 3 ? chips : cubes, p, i % 2 ? 0xd6d2ca : 0x8f949b, [s, s * rnd(0.5, 1), s], _v, rnd(2, 4));
       }
     },
 
@@ -245,7 +274,7 @@ export function createParticles(scene, renderer) {
         const pool = i % 3 === 0 ? chips : cubes;
         const s = big ? [rnd(0.08, 0.2), rnd(0.08, 0.24), rnd(0.07, 0.17)] : [rnd(0.025, 0.07), rnd(0.025, 0.07), rnd(0.025, 0.07)];
         _p.set(base.x + rnd(-0.22, 0.22), base.y + rnd(0.15, 1.85), base.z + rnd(-0.22, 0.22));
-        rdir(_v).multiplyScalar(rnd(2, big ? 5 : 8)); _v.y = Math.abs(_v.y) * 1.2 + rnd(1.2, 4.5);
+        rdir(_v).multiplyScalar(rnd(1.5, big ? 4 : 6)); _v.y = Math.abs(_v.y) * 0.8 + rnd(0.8, 3);
         if (dir) _v.addScaledVector(dir, rnd(1.5, 4));
         debris(pool, _p, colors[i % colors.length], s, _v, rnd(2.5, 4));
       }
@@ -253,7 +282,7 @@ export function createParticles(scene, renderer) {
         _p.set(base.x + rnd(-0.25, 0.25), base.y + rnd(0.3, 1.8), base.z + rnd(-0.25, 0.25));
         rdir(_v).multiplyScalar(rnd(0.5, 2.5)); if (dir) _v.addScaledVector(dir, 1.2);
         const c = C(colors[i % colors.length]);
-        emit(smoke, _p, _v, { T: rnd(0.5, 1.1), s0: rnd(0.06, 0.12), s1: rnd(0.25, 0.45), a: 0.7, c0: c, c1: c.clone().lerp(C(0x80848c), 0.6), drag: 3.5, grav: -0.2 });
+        emit(smoke, _p, _v, { T: rnd(1, 2.5), s0: rnd(0.06, 0.12), s1: rnd(0.35, 0.6), a: 0.65, c0: c, c1: c.clone().lerp(C(0xb0b4bc), 0.7), drag: 3.5, grav: -0.15 });
       }
       this.blast(_p.set(base.x, base.y + 1.15, base.z), 0.6);
     },
@@ -274,7 +303,7 @@ export function createParticles(scene, renderer) {
       for (let i = 0; i < Math.round((20 + r * 40) * smokeAmt); i++) {
         rdir(_v).multiplyScalar(rnd(0.3, 1.5) * r); _v.y = Math.abs(_v.y) * 0.5 + rnd(0.3, 1.2);
         emit(smoke, _p.copy(c).add(_v.clone().multiplyScalar(0.3)), _v,
-          { T: rnd(1.6, 3.5), s0: rnd(0.15, 0.3) * r, s1: rnd(0.7, 1.3) * r, a: 0.42, c0: C(0x3a3330), c1: C(0x9097a0), drag: 1.6, grav: -0.35 });
+          { T: rnd(2.5, 5.5), s0: rnd(0.15, 0.3) * r, s1: rnd(0.8, 1.5) * r, a: 0.55, c0: C(0x4a4440), c1: C(0xb0b6be), drag: 1.6, grav: -0.3 });
       }
       flashLight.position.copy(c); flashLight.color.set(0xff8030); flashT = 0.18 * Math.min(2, r);
     },
@@ -298,6 +327,27 @@ export function createParticles(scene, renderer) {
       for (let i = 0; i < n; i++) {
         rdir(_v).multiplyScalar(rnd(3, 9)); _v.y = Math.abs(_v.y) * 1.3 + rnd(2, 5);
         debris(i % 2 ? chips : cubes, _p.set(p.x + rnd(-0.3, 0.3), p.y + rnd(0, 0.8), p.z + rnd(-0.3, 0.3)), cols[i % cols.length], [rnd(0.03, 0.14), rnd(0.01, 0.04), rnd(0.03, 0.14)], _v, rnd(3, 4.5));
+      }
+    },
+
+    // sillage de fumée d'une balle (façon « bullet time »)
+    trail(a, b, enemy = false) {
+      const len = a.distanceTo(b), step = enemy ? 0.14 : 0.22;
+      for (let d = Math.random() * step; d < len; d += step) {
+        _p.copy(a).lerp(b, d / len);
+        _v.set(rnd(-0.03, 0.03), rnd(0, 0.05), rnd(-0.03, 0.03));
+        emit(smoke, _p, _v, { T: enemy ? rnd(1.2, 2.0) : rnd(0.8, 1.4), s0: 0.03, s1: rnd(0.1, 0.18), a: enemy ? 0.45 : 0.35, c0: C(enemy ? 0xf2d6cc : 0xeef2f6), c1: C(0xaab0b8), drag: 1, grav: -0.05 });
+      }
+    },
+
+    // poussière en suspension dans la pièce (grains qui flottent dans la lumière)
+    ambient(dt) {
+      ambAcc += dt * 18;
+      while (ambAcc > 1) {
+        ambAcc -= 1;
+        _p.set(rnd(bounds[0], bounds[1]), rnd(0.2, 2.6), rnd(bounds[2], bounds[3]));
+        _v.set(rnd(-0.04, 0.04), rnd(-0.02, 0.03), rnd(-0.04, 0.04));
+        emit(fire, _p, _v, { T: rnd(5, 9), s0: rnd(0.008, 0.014), s1: 0.01, a: rnd(0.12, 0.25), c0: C(0x9a9078), c1: C(0x6a6250) });
       }
     },
 

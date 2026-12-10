@@ -1101,6 +1101,24 @@ function wallMark(p, normal) {
   m.rotation.z = rnd(0, 6);
   addFx(m, 5, (f, k) => { f.obj.material.opacity = Math.min(0.9, k * 3); });
 }
+// éclair de bouche en étoile (sprite additif, une ou deux images)
+const STAR_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(0.25, 'rgba(255,220,120,0.95)'); gr.addColorStop(0.6, 'rgba(255,120,30,0.5)'); gr.addColorStop(1, 'rgba(255,80,0,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 2 ? 18 : (i % 4 ? 46 : 63); g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+  g.closePath(); g.fill();
+  return new THREE.CanvasTexture(c);
+})();
+function muzzleStar(p, size = 0.35, enemy = false) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: STAR_TEX, color: enemy ? 0xffb090 : 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sp.position.copy(p); sp.material.rotation = rnd(0, 6.28);
+  sp.scale.setScalar(size * rnd(0.8, 1.25));
+  addFx(sp, 0.06, (f, k) => { f.obj.material.opacity = k; });
+}
 // trace noire au sol après une explosion
 function scorch(x, z) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1.1, 10), new THREE.MeshBasicMaterial({ color: 0x14100e, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -1168,6 +1186,7 @@ hurtVeil.renderOrder = 30;
 camera.add(hurtVeil);
 let hurtT = 0;
 function updateFx(dt) {
+  if (state === 'running' || state === 'replay') PFX.ambient(dt);
   PFX.update(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
@@ -1756,6 +1775,7 @@ function fire(a, side = 'R') {
   spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
   _md.set(0, 0, -1).applyQuaternion(gq);
   PFX.muzzle(_tmp.copy(gp).addScaledVector(_md, 0.28), _md);
+  muzzleStar(_tmp, a.isLive ? 0.32 : 0.42);
   starBurst(_tmp, 0xfff2b0, 7, 0.18, 0.07, _md);
   sfx.shot(gp.clone(), a.isLive);
   alertRoom(_o.x, _o.z, _o.x, _o.z);
@@ -1767,7 +1787,7 @@ function damageActor(a) {
   if (a.isLive || a.kind === 'ghost' && state === 'replay') { if (a.isLive) { hurtT = 0.45; haptic('left', 1, 120); haptic('right', 1, 120); } sfx.hurt(); }
   if (a.hp <= 0) killActor(a);
 }
-const _bd = new V3();
+const _bd = new V3(), _bt = new V3();
 function updateBullets() {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
@@ -1790,9 +1810,11 @@ function updateBullets() {
       }
     }
     if (!hit) {
+      _bt.copy(b.p);
       b.p.addScaledVector(_bd, len);
       b.mesh.position.copy(b.p);
       if (b.hide > 0) { b.hide -= len; if (b.hide <= 0) b.mesh.visible = true; }
+      else PFX.trail(_bt, b.p, b.team === 'enemy');
       b.life -= DT;
       if (b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
       continue;
@@ -2721,6 +2743,7 @@ renderer.setAnimationLoop(() => {
     if (newShot && e.ch.weapon) {
       muzzleOf(e.ch, _mzP, _mzD);
       PFX.muzzle(_mzP, _mzD, true, 0.45);
+      muzzleStar(_mzP, 0.55, true);
       starBurst(_mzP, 0xff9a6a, 7, 0.2, 0.08, _mzD);
     }
   }
