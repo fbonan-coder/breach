@@ -1,6 +1,7 @@
 // BREACH — prototype : libération d'otage en équipe. On planifie l'assaut sur une maquette vue de haut,
 // puis on joue un agent pendant que les autres exécutent le plan. three.js + WebXR, un seul fichier HTML. Style hologramme.
 import * as THREE from 'three';
+import { createParticles } from './particles.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -262,6 +263,7 @@ camera.position.set(0, 1.65, 0);
 camera.rotation.order = 'YXZ';
 const V3 = THREE.Vector3;
 // éclairage des personnages et du décor (les hologrammes, eux, ne dépendent pas de la lumière)
+const PFX = createParticles(scene, renderer);
 scene.add(new THREE.HemisphereLight(0xe6eeff, 0x50586a, 2.6));
 scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -873,6 +875,7 @@ function flashBurst(p) {
   s.position.copy(p);
   addFx(s, 0.5, (f, k) => { f.obj.material.opacity = k * 0.8; f.obj.scale.setScalar(0.2 + (1 - k) * FLASH_RADIUS * 0.6); });
   starBurst(p, 0xffffff, 26, 2.2, 0.45);
+  PFX.flashSmoke(p);
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 function randDir(around = null, spread = 1) {
@@ -903,6 +906,12 @@ function wallMark(p, normal) {
   m.rotation.z = rnd(0, 6);
   addFx(m, 5, (f, k) => { f.obj.material.opacity = Math.min(0.9, k * 3); });
 }
+// trace noire au sol après une explosion
+function scorch(x, z) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1.1, 10), new THREE.MeshBasicMaterial({ color: 0x14100e, transparent: true, opacity: 0.7, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.rotation.z = rnd(0, 6); m.position.set(x, 0.015, z);
+  addFx(m, 20, (f, k) => { f.obj.material.opacity = Math.min(0.7, k * 3); });
+}
 // éclats vectoriels qui volent et retombent
 function shards(p, color, n = 8, speed = 3, T = 0.9) {
   for (let i = 0; i < n; i++) {
@@ -920,24 +929,7 @@ function shards(p, color, n = 8, speed = 3, T = 0.9) {
   }
 }
 // un personnage qui explose en morceaux low poly de ses couleurs
-function explodeBody(base, colors, dir = null, n = 26) {
-  for (let i = 0; i < n; i++) {
-    const sx = rnd(0.07, 0.2), sy = rnd(0.07, 0.25), sz = rnd(0.07, 0.18);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color: colors[i % colors.length], flatShading: true, transparent: true, opacity: 1, roughness: 0.8 }));
-    m.position.set(base.x + rnd(-0.2, 0.2), rnd(0.2, 1.8), base.z + rnd(-0.2, 0.2));
-    const v = randDir().multiplyScalar(rnd(2.5, 6)); v.y = Math.abs(v.y) * 1.2 + rnd(1.5, 4);
-    if (dir) v.addScaledVector(dir, 3);
-    const spin = new V3(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14));
-    addFx(m, rnd(2.2, 3.2), (f, k, dt) => {
-      v.y -= 9.8 * dt;
-      f.obj.position.addScaledVector(v, dt);
-      const half = sy / 2;
-      if (f.obj.position.y < half) { f.obj.position.y = half; v.y = Math.abs(v.y) * 0.3; v.x *= 0.6; v.z *= 0.6; spin.multiplyScalar(0.6); }
-      f.obj.rotation.x += spin.x * dt; f.obj.rotation.y += spin.y * dt; f.obj.rotation.z += spin.z * dt;
-      f.obj.material.opacity = Math.min(1, k * 4);
-    });
-  }
-}
+function explodeBody(base, colors, dir = null, n = 80) { PFX.body(base, colors, dir, n); }
 // boule de feu vectorielle (sphère à facettes qui gonfle et s'éteint)
 function fireball(p, r, color = 0xff7a30) {
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -981,6 +973,7 @@ hurtVeil.renderOrder = 30;
 camera.add(hurtVeil);
 let hurtT = 0;
 function updateFx(dt) {
+  PFX.update(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t -= dt;
@@ -997,7 +990,7 @@ function updateFx(dt) {
   hurtVeil.material.opacity = hurtT * 0.7;
   document.getElementById('hurt').style.opacity = hurtT * 1.6;
 }
-function clearFx() { for (const f of fx) scene.remove(f.obj); fx.length = 0; }
+function clearFx() { for (const f of fx) scene.remove(f.obj); fx.length = 0; PFX.clear(); }
 
 // ---------------------------------------------------------------- géométrie de jeu
 const raycaster = new THREE.Raycaster();
@@ -1308,6 +1301,7 @@ function panelRayHit(origin, dir) {
 function loadLevel(n) {
   levelIdx = Math.max(0, Math.min(LEVELS.length - 1, n));
   L = LEVELS[levelIdx];
+  PFX.setBounds(L.bounds);
   for (const e of enemies) if (e.ch) e.ch.disposed = true;
   disposeGroup(levelGroup);
   buildLevelGeometry();
@@ -1555,13 +1549,16 @@ function spawnBullet(origin, dir, speed, team, shooter, color) {
   bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false });
 }
 function clearBullets() { for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; }
+const _md = new V3();
 function fire(a, side = 'R') {
   a.shotT = 0.6;
   const gp = side === 'L' ? a.gun2 : a.gun, gq = side === 'L' ? a.gq2 : a.gq;
   if (a.aimHead) { _o.copy(a.head); _d.set(0, 0, -1).applyQuaternion(a.hq); }
   else { _o.copy(gp); _d.set(0, 0, -1).applyQuaternion(gq); }
   spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
-  starBurst(_tmp.copy(gp).addScaledVector(_d, 0.3), 0xfff2b0, 7, 0.18, 0.07, _d);
+  _md.set(0, 0, -1).applyQuaternion(gq);
+  PFX.muzzle(_tmp.copy(gp).addScaledVector(_md, 0.28), _md);
+  starBurst(_tmp, 0xfff2b0, 7, 0.18, 0.07, _md);
   sfx.shot(gp.clone(), a.isLive);
   alertRoom(_o.x, _o.z, _o.x, _o.z);
 }
@@ -1607,10 +1604,12 @@ function updateBullets() {
       starBurst(at, b.team === 'enemy' ? 0xff7a4d : 0xffe08a, 9, 0.3, 0.22, normal);
       ringPop(at, 0xffd27a, 0.25, 0.2, normal);
       wallMark(at, normal);
+      PFX.wallHit(at, normal, b.team === 'enemy');
       if (Math.random() < 0.6) sfx.ping(at); else sfx.thwack(at);
       if (b.team === 'agent') alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
     } else if (hit.mesh && hit.maxHp) {
       starBurst(at, 0xffe08a, 10, 0.3, 0.2, normal);
+      PFX.wallHit(at, normal);
       if (b.team === 'agent') alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
       damageProp(hit, at, _bd.clone());
     } else if (hit === 'hostage') {
@@ -1620,6 +1619,7 @@ function updateBullets() {
       killEnemy(hit, at, _bd);
     } else {
       starBurst(at, 0xff4060, 10, 0.3, 0.2);
+      PFX.puff(at, AGENTS[hit.i].color);
       sfx.bodyHit(at);
       damageActor(hit);
     }
@@ -1631,7 +1631,7 @@ function damageProp(p, at, dir) {
   if (!p.alive) return;
   p.hp--;
   if (p.type === 'caisse') {
-    explodeBody(new V3(at.x, 0, at.z), [0x9a6b3f, 0x7a5230], dir, 4);
+    PFX.wood(at, dir, 7);
     sfx.thwack(at);
   }
   if (p.hp <= 0) destroyProp(p, dir);
@@ -1642,7 +1642,7 @@ function destroyProp(p, dir = null) {
   p.mesh.visible = false;
   const c = new V3(p.x, 0.5, p.z);
   if (p.type === 'caisse') {
-    explodeBody(new V3(p.x, -0.6, p.z), [0x9a6b3f, 0xb07a48, 0x7a5230, 0x5a3a20], dir, 18);
+    PFX.wood(new V3(p.x, 0.2, p.z), dir || new V3(0, 1, 0), 45);
     starBurst(c, 0xffd28a, 12, 0.5, 0.25);
     comicPop(c, '#ffe14d', 'CRAC !');
     sfx.crash(c);
@@ -1650,7 +1650,9 @@ function destroyProp(p, dir = null) {
   }
   // baril : explosion qui emporte tout dans un rayon de 2,6 m (si rien ne fait écran)
   fireball(new V3(p.x, 0.8, p.z), BARREL_RADIUS * 0.8);
-  explodeBody(new V3(p.x, -0.8, p.z), [0xc0392b, 0xf5c518, 0x333333], null, 14);
+  PFX.metal(new V3(p.x, 0.2, p.z), [0xc0392b, 0xf5c518, 0x333333, 0xa02a20], 50);
+  PFX.blast(new V3(p.x, 0.7, p.z), 1.6, 1.4);
+  scorch(p.x, p.z);
   starBurst(c, 0xffb050, 30, 2.4, 0.45);
   ringPop(new V3(p.x, 0.1, p.z), 0xff8040, BARREL_RADIUS, 0.45, new V3(0, 1, 0));
   comicPop(new V3(p.x, 1.2, p.z), '#ffe14d', 'BOUM !');
@@ -1897,6 +1899,7 @@ function updateEnemies() {
       const muzzle = new V3(e.x, 1.4, e.z).add(new V3(0.18, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
       const aimAt = new V3(best.head.x, best.head.y - 0.35, best.head.z);
       spawnBullet(muzzle, aimAt.sub(muzzle).normalize(), BULLET_ENEMY, 'enemy', e, 0xff3355);
+      PFX.muzzle(muzzle, new V3(0, 0, -1).applyAxisAngle(new V3(0, 1, 0), e.yaw), true);
       starBurst(muzzle, 0xff9a6a, 7, 0.2, 0.08);
       sfx.enemyShot(muzzle);
       alertRoom(e.x, e.z, best.head.x, best.head.z);
@@ -2562,6 +2565,6 @@ window.__breach = {
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
-  help: helpPanels, get liveActorRef() { return liveActor; }, get sounds() { return Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.map((b) => +b.duration.toFixed(2))])); }, playTest: (n) => play(n, { pos: new V3(1, 1.5, 0) }), drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
+  help: helpPanels, pfx: PFX, get liveActorRef() { return liveActor; }, get sounds() { return Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.map((b) => +b.duration.toFixed(2))])); }, playTest: (n) => play(n, { pos: new V3(1, 1.5, 0) }), drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
