@@ -336,7 +336,7 @@ const LEVELS = [
       { type: 'caisse', x: -4.2, z: -7.2 }, { type: 'baril', x: -8.2, z: 7.2 }, { type: 'caisse', x: -6.2, z: 2.5 },
       { type: 'baril', x: 4.2, z: 7.2 }, { type: 'caisse', x: 8.2, z: -2.8 }, { type: 'caisse', x: -1.2, z: 5.0 },
     ],
-    furniture: [{ type: 'canape', x: -2.5, z: 2 }, { type: 'canape', x: 2.5, z: 4.5, r: 1 }, { type: 'table', x: -7, z: -5 }, { type: 'chaise', x: -7, z: -4.35, r: 2 }, { type: 'table', x: 8.1, z: 0.9 }, { type: 'chaise', x: 8.1, z: 0.25 }, { type: 'bureau', x: 6.2, z: -6.5 }, { type: 'armoire', x: -4.65, z: -5.6, r: 1 }, { type: 'plante', x: -4.6, z: 7.5 }, { type: 'plante', x: 4.55, z: -3.5 }],
+    furniture: [{ type: 'canape', x: -2.5, z: 2 }, { type: 'canape', x: 4.4, z: 4.5, r: 3 }, { type: 'table', x: -2.5, z: 3.1 }, { type: 'table', x: -7, z: -5 }, { type: 'chaise', x: -7, z: -4.35, r: 2 }, { type: 'table', x: 8.1, z: 0.9 }, { type: 'chaise', x: 8.1, z: 0.25 }, { type: 'bureau', x: 6.2, z: -6.5 }, { type: 'armoire', x: -4.65, z: -5.6, r: 1 }, { type: 'plante', x: -4.6, z: 7.5 }, { type: 'plante', x: 4.55, z: -3.5 }],
     spawns: [[-10.6, -2, -PI / 2], [10.6, 5, PI / 2]],
     plans: [
       [wp(-10, -2, [-7, -2], true), wp(-8.2, -2, [-7, -6.5]), wp(-7.4, -2.6, [-7, -6.5]), wp(-6.6, 0, [-7.5, 5]),
