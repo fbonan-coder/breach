@@ -199,7 +199,7 @@ export function createParticles(scene, renderer) {
     setBounds(b) { bounds = b; },
 
     // éclair de bouche : flamme en étoile, étincelles, fumée qui traîne, douille éjectée
-    muzzle(p, dir, enemy = false) {
+    muzzle(p, dir, enemy = false, casingBack = 0.15) {
       const hot = C(enemy ? 0xff7040 : 0xffc040), core = C(0xfff4c0);
       for (let i = 0; i < 10; i++) {
         rdir(_v, dir, 0.35).multiplyScalar(rnd(1.5, 5));
@@ -215,7 +215,7 @@ export function createParticles(scene, renderer) {
       }
       // douille
       _v.set(dir.z, 0, -dir.x).normalize().multiplyScalar(rnd(1.2, 2)); _v.y = rnd(1.5, 2.5);
-      debris(cubes, _p.copy(p).addScaledVector(dir, -0.15), 0xd4a838, [0.012, 0.025, 0.012], _v, rnd(1.5, 2.5));
+      debris(cubes, _p.copy(p).addScaledVector(dir, -casingBack), 0xd4a838, [0.012, 0.025, 0.012], _v, rnd(1.5, 2.5));
       flashLight.position.copy(p).addScaledVector(dir, 0.1);
       flashLight.color.set(enemy ? 0xff8050 : 0xffc070);
       flashT = 0.06;

@@ -5,6 +5,7 @@ import { createParticles } from './particles.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 // personnages low poly (GLB intégrés dans le fichier HTML)
 import herosUrl from '../assets/heros.glb';
 import mechantUrl from '../assets/mechant.glb';
@@ -472,8 +473,30 @@ const charsLoading = (async () => {
   CHARS.mechant = { gltf: m, weapon: fu.scene };
   CHARS.otage = { gltf: o, weapon: null };
   for (const g of [h, m, o, pi, fu]) toonify(g.scene);
+  for (const g of [h, m]) deriveClips(g);
   charsReady = true;
 })();
+// ---- poses composées à partir des 4 animations du GLB :
+//  Ready     : arme tenue à deux mains, canon vers le bas (au repos)
+//  ReadyWalk : marche avec l'arme basse
+//  AimWalk   : marche (jambes) en gardant la visée (bras) — pour tirer en se déplaçant
+const ARM_BONES = ['upper_arm_L', 'forearm_L', 'hand_L', 'upper_arm_R', 'forearm_R', 'hand_R'];
+const LOW_READY = 0.75;
+function deriveClips(gltf) {
+  const by = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
+  if (!by.Aim || !by.Walk || !by.Idle) return;
+  const isArm = (t) => ARM_BONES.some((b) => t.name.startsWith(b + '.'));
+  const arms = (lower) => by.Aim.tracks.filter(isArm).map((t) => {
+    const nt = t.clone();
+    if (lower && t.name.startsWith('upper_arm') && t.name.endsWith('.quaternion')) {
+      const q = new THREE.Quaternion(), r = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), lower);
+      for (let i = 0; i < nt.values.length; i += 4) { q.fromArray(nt.values, i).premultiply(r).toArray(nt.values, i); }
+    }
+    return nt;
+  });
+  const mix = (name, base, armTracks) => new THREE.AnimationClip(name, base.duration, base.tracks.filter((t) => !isArm(t)).map((t) => t.clone()).concat(armTracks));
+  gltf.animations.push(mix('Ready', by.Idle, arms(LOW_READY)), mix('ReadyWalk', by.Walk, arms(LOW_READY)), mix('AimWalk', by.Walk, arms(0)));
+}
 // ---- style BD : ombrage en aplats (3 tons) et contour noir
 const TOON_RAMP = (() => {
   const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
@@ -485,8 +508,13 @@ function toonify(root) {
     if (!o.isMesh) return;
     const old = o.material;
     o.material = new THREE.MeshToonMaterial({ color: old.color.clone().multiplyScalar(1.35), map: old.map || null, gradientMap: TOON_RAMP, vertexColors: old.vertexColors });
-    // normales lissées pour le contour (sinon il se fend aux arêtes des modèles à facettes)
-    const g = o.geometry;
+    o.material.name = old.name;
+    addONormal(o.geometry);
+  });
+}
+// normales lissées pour le contour (sinon il se fend aux arêtes des modèles à facettes)
+function addONormal(g) {
+  {
     if (!g.getAttribute('oNormal')) {
       const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
       const acc = new Map(), key = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
@@ -501,7 +529,7 @@ function toonify(root) {
       }
       g.setAttribute('oNormal', new THREE.BufferAttribute(on, 3));
     }
-  });
+  }
 }
 function outlineMaterial(th) {
   const m = new THREE.MeshBasicMaterial({ color: 0x0b0b14, side: THREE.BackSide });
@@ -535,6 +563,8 @@ function makeCharacter(kind) {
       sock.add(w);
       w.position.set(0.0082, 0.002, -0.05);
       w.quaternion.set(0.020607, -0.082428, 0, 0.996384);
+      obj.userData.weapon = w;
+      w.userData.q0 = w.quaternion.clone();
     }
   }
   // contour BD : une copie de chaque maillage, gonflée et vue de dos, en noir
@@ -546,6 +576,7 @@ function makeCharacter(kind) {
     o.frustumCulled = false;
     m.parent.add(o);
   }
+  const gear = kind === 'mechant' ? balaclava(obj) : null;
   const wrap = new THREE.Group();
   wrap.add(obj, blobShadow(kind === 'otage' ? 0.4 : 0.45));
   const mixer = new THREE.AnimationMixer(obj);
@@ -553,6 +584,8 @@ function makeCharacter(kind) {
   const ch = {
     wrap, obj, mixer, current: null, disposed: false, actions,
     bones: { chest: obj.getObjectByName('chest'), neck: obj.getObjectByName('neck'), head: obj.getObjectByName('head') },
+    arm: { uL: obj.getObjectByName('upper_arm_L'), fL: obj.getObjectByName('forearm_L'), hL: obj.getObjectByName('hand_L'), uR: obj.getObjectByName('upper_arm_R'), fR: obj.getObjectByName('forearm_R'), hR: obj.getObjectByName('hand_R') },
+    weapon: obj.userData.weapon || null, twoHand: kind === 'mechant', gear, recoil: 0, blinkT: 1 + Math.random() * 3,
     ly: 0, lp: 0, glanceT: Math.random() * 3, glance: 0, vyaw: null, vspeed: 0, lastX: null, lastZ: null,
     play(name, fade = 0.25, speed = 1) {
       const act = actions[name];
@@ -571,12 +604,128 @@ function makeCharacter(kind) {
   animated.add(ch);
   return ch;
 }
+// ---- tête du méchant : cagoule tricotée, fente des yeux, regard noir, sourcils froncés
+const GEAR_MAT = {
+  knit: new THREE.MeshToonMaterial({ color: 0x33373f, gradientMap: TOON_RAMP }),
+  rib: new THREE.MeshToonMaterial({ color: 0x272a31, gradientMap: TOON_RAMP }),
+  skin: new THREE.MeshToonMaterial({ color: 0xf0b98c, gradientMap: TOON_RAMP }),
+  white: new THREE.MeshBasicMaterial({ color: 0xf4f1ea }),
+  dark: new THREE.MeshBasicMaterial({ color: 0x14161b }),
+  mouth: new THREE.MeshBasicMaterial({ color: 0x5a2a26 }),
+};
+function balaclava(obj) {
+  const head = obj.getObjectByName('head');
+  if (!head) return null;
+  // le visage d'origine (sourcils, barbe) est sous la cagoule
+  obj.traverse((o) => { if (o.isMesh && o.material && /brow|hair/.test(o.material.name)) o.visible = false; });
+  const g = new THREE.Group();
+  const box = (w, h, d, mat, x, y, z, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m;
+  };
+  const hood = new THREE.Mesh(new RoundedBoxGeometry(0.268, 0.305, 0.258, 2, 0.06), GEAR_MAT.knit);
+  hood.position.set(0, 0.128, 0.012);
+  g.add(hood);
+  // bourrelet roulé au cou et côtes du tricot
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.13, 0.045, 10), GEAR_MAT.rib);
+  roll.position.set(0, -0.012, 0.0); g.add(roll);
+  for (const y of [0.235, 0.255]) box(0.2, 0.006, 0.004, GEAR_MAT.rib, 0, y, 0.139);
+  // fente des yeux (peau), yeux blancs, pupilles, sourcils en V
+  box(0.2, 0.066, 0.012, GEAR_MAT.skin, 0, 0.176, 0.137);
+  const eyes = new THREE.Group(); eyes.position.set(0, 0.176, 0.145); g.add(eyes);
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.028, 0.004), GEAR_MAT.white);
+    w.position.set(sx * 0.047, -0.002, 0); eyes.add(w);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.02, 0.004), GEAR_MAT.dark);
+    p.position.set(sx * 0.041, -0.003, 0.003); eyes.add(p);
+    box(0.066, 0.018, 0.012, GEAR_MAT.dark, sx * 0.05, 0.206, 0.143, sx * 0.32);
+  }
+  // trou de la bouche, bouche pincée
+  box(0.07, 0.03, 0.01, GEAR_MAT.skin, 0, 0.062, 0.137);
+  box(0.046, 0.007, 0.004, GEAR_MAT.mouth, 0, 0.06, 0.143, -0.06);
+  head.add(g);
+  // contour BD autour de la cagoule seulement (les petits détails restent nets)
+  addONormal(hood.geometry);
+  const o = hood.clone(); o.material = OUTLINE; hood.add(o); o.position.set(0, 0, 0);
+  addONormal(roll.geometry);
+  const o2 = roll.clone(); o2.material = OUTLINE_THIN; roll.add(o2); o2.position.set(0, 0, 0);
+  return { g, eyes };
+}
+// clignement des yeux
+function blink(ch, dt) {
+  if (!ch.gear) return;
+  ch.blinkT -= dt;
+  if (ch.blinkT < 0) ch.blinkT = 2 + Math.random() * 4;
+  ch.gear.eyes.scale.y = ch.blinkT < 0.12 ? 0.15 : 1;
+}
+// main gauche posée sur le garde-main du fusil (IK à deux os, après l'animation)
+const _ik = { s: new V3(), e: new V3(), h: new V3(), a: new V3(), b: new V3(), n: new V3(), t: new V3() };
+function twoBoneIK(upper, fore, hand, target) {
+  const { s, e, h, a, b, n } = _ik;
+  upper.getWorldPosition(s); fore.getWorldPosition(e); hand.getWorldPosition(h);
+  const l1 = s.distanceTo(e), l2 = e.distanceTo(h);
+  const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, s.distanceTo(target)));
+  a.subVectors(s, e); b.subVectors(h, e);
+  const cur = a.angleTo(b), want = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+  n.crossVectors(a, b);
+  if (n.lengthSq() > 1e-10) rotateBoneWorld(fore, n.normalize(), want - cur);
+  hand.getWorldPosition(h);
+  a.subVectors(h, s); b.subVectors(target, s);
+  const ang = a.angleTo(b);
+  n.crossVectors(a, b);
+  if (n.lengthSq() > 1e-10) rotateBoneWorld(upper, n.normalize(), ang);
+}
+const MUZZLE_LOCAL = new V3(0, 0.075, 0.56), GRIP2_LOCAL = new V3(-0.01, -0.03, 0.31);
+const _wp = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), m: new THREE.Matrix4(), dir: new V3(), up: new V3(), lat: new V3(), sh: new V3(), x: new V3() };
+// ch.aiming : crosse à l'épaule, canon dans l'axe du buste (sinon : arme basse de l'animation)
+function weaponPose(ch, dt) {
+  if (!ch.weapon) return;
+  const r = ch.recoil;
+  ch.recoil = Math.max(0, r - dt * 9);
+  if (ch.twoHand && ch.aiming && ch.arm.uR) {
+    const { q, q2, m, dir, up, lat, sh, x } = _wp;
+    ch.bones.chest.getWorldQuaternion(q);
+    dir.set(0, 0, 1).applyQuaternion(q); up.set(0, 1, 0).applyQuaternion(q); lat.set(1, 0, 0).applyQuaternion(q);
+    // recul : le canon remonte et l'arme recule contre l'épaule
+    dir.addScaledVector(up, r * 0.22).normalize();
+    ch.arm.uR.getWorldPosition(sh);
+    sh.addScaledVector(lat, 0.075).addScaledVector(up, -0.035).addScaledVector(dir, 0.03 - r * 0.04);
+    _ik.t.copy(sh).addScaledVector(dir, 0.25).addScaledVector(up, -0.08);
+    twoBoneIK(ch.arm.uR, ch.arm.fR, ch.arm.hR, _ik.t);
+    x.crossVectors(up, dir).normalize(); up.crossVectors(dir, x);
+    m.makeBasis(x, up, dir);
+    q.setFromRotationMatrix(m);
+    ch.weapon.parent.getWorldQuaternion(q2);
+    ch.weapon.quaternion.copy(q2.invert().multiply(q));
+    ch.weapon.updateMatrixWorld(true);
+  } else if (ch.weapon.userData.q0) {
+    ch.weapon.quaternion.copy(ch.weapon.userData.q0);
+    if (r > 0) { ch.wrap.getWorldQuaternion(_wq); _rax.set(1, 0, 0).applyQuaternion(_wq); rotateBoneWorld(ch.arm.uR, _rax, r * 0.22); }
+  }
+  if (ch.twoHand && ch.arm.uL && ch.current && ch.current !== ch.actions.HandsUp) {
+    ch.weapon.updateWorldMatrix(true, false);
+    twoBoneIK(ch.arm.uL, ch.arm.fL, ch.arm.hL, ch.weapon.localToWorld(_ik.t.copy(GRIP2_LOCAL)));
+  }
+}
+function muzzleOf(ch, pos, dir) {
+  ch.weapon.updateWorldMatrix(true, false);
+  ch.weapon.localToWorld(pos.copy(MUZZLE_LOCAL));
+  dir.set(0, 0, 1).transformDirection(ch.weapon.matrixWorld);
+}
 // ---- regard : après l'animation, le buste, le cou et la tête se tournent vers une cible
 const _bq1 = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bq3 = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 const _UP = new V3(0, 1, 0), _rax = new V3(), _hp = new V3(), _ldir = new V3();
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+// l'AnimationMixer ne réécrit un os que si la valeur de l'animation change : on remet donc
+// nous-mêmes, avant chaque mise à jour, les os qu'on a tournés après coup (regard, IK, recul)
+const touchedBones = [];
+function restoreTouchedBones() {
+  for (const b of touchedBones) { b.quaternion.copy(b.userData.saved); b.userData.saved = null; }
+  touchedBones.length = 0;
+}
 function rotateBoneWorld(bone, axis, angle) {
   if (!bone || Math.abs(angle) < 1e-4) return;
+  if (!bone.userData.saved) { bone.userData.saved = bone.quaternion.clone(); touchedBones.push(bone); }
   bone.parent.getWorldQuaternion(_bq1);
   _bq3.copy(_bq1).multiply(bone.quaternion);          // orientation monde de l'os
   _bq2.setFromAxisAngle(axis, angle);
@@ -621,9 +770,9 @@ function smoothMove(ch, x, z, yaw, dt) {
   ch.lastX = x; ch.lastZ = z;
 }
 // marche calée sur la vitesse réelle (pas de patinage), petit piétinement quand il pivote sur place
-function locomotion(ch, still) {
-  if (ch.vspeed > 0.15) { ch.play('Walk', 0.25, Math.max(0.6, Math.min(2.2, ch.vspeed / 1.05))); return true; }
-  if (ch.turnRate > 1.4) { ch.play('Walk', 0.25, 0.7); return true; }
+function locomotion(ch, walk = 'Walk') {
+  if (ch.vspeed > 0.15) { ch.play(walk, 0.25, Math.max(0.6, Math.min(2.2, ch.vspeed / 1.05))); return true; }
+  if (ch.turnRate > 1.4) { ch.play(walk, 0.25, 0.7); return true; }
   return false;
 }
 // un bruit de pas tous les ~0,75 m parcourus
@@ -635,7 +784,7 @@ function footstep(ch, x, z, dt, gain) {
 let renderAlpha = 1;
 let myStepAcc = 0;
 const _myLast = new V3(), _myNow = new V3();
-const _tgt = new V3();
+const _tgt = new V3(), _mzP = new V3(), _mzD = new V3();
 
 // couleurs des personnages, pour les morceaux quand ils explosent
 const PALETTE = {
@@ -644,6 +793,17 @@ const PALETTE = {
 };
 
 // ---------------------------------------------------------------- ennemis & otage
+// bulles d'état façon BD au-dessus des ennemis : ? (doute), ! (alerte), étoiles (aveuglé)
+const STATUS_TEX = Object.fromEntries([['?', '#ffd84d'], ['!', '#ff3355'], ['*', '#ffffff']].map(([k, col]) => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 58, 44, 0, Math.PI * 2); g.moveTo(50, 96); g.lineTo(64, 122); g.lineTo(78, 96);
+  g.fillStyle = '#10131a'; g.fill(); g.lineWidth = 7; g.strokeStyle = col; g.stroke();
+  g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (k === '*') { g.font = 'bold 40px system-ui'; g.fillText('✶✶', 64, 60); }
+  else { g.font = 'bold 70px system-ui'; g.fillText(k, 64, 62); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [k, t];
+}));
 function enemyModel() {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
@@ -655,12 +815,14 @@ function enemyModel() {
   const cone = new THREE.Mesh(new THREE.CircleGeometry(4, 20, Math.PI / 2 - Math.PI / 3, (Math.PI * 2) / 3),
     new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
   cone.rotation.x = -Math.PI / 2; cone.position.y = 0.03;
-  g.add(eyes, cone);
+  const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: STATUS_TEX['?'], transparent: true, depthWrite: false }));
+  icon.position.set(0, 2.2, 0); icon.visible = false; icon.renderOrder = 8;
+  g.add(eyes, cone, icon);
   levelGroup.add(g);
   const zone = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 32), new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
   zone.rotation.x = -Math.PI / 2;
   levelGroup.add(zone);
-  return { g, eyes, cone, ch, zone };
+  return { g, eyes, cone, ch, zone, icon, iconKey: null, iconT: 0 };
 }
 function buildEnemies() {
   enemies = L.enemies.map((d) => {
@@ -738,7 +900,7 @@ function updateGhostVisual(a, dt) {
     v.vx = x; v.vz = z;
     if (a.alive) footstep(v.ch, x, z, dt, 0.45);
     if (!a.alive) v.ch.play('Idle');
-    else if (!locomotion(v.ch)) v.ch.play(a.target || a.shotT > 0 ? 'Aim' : 'Idle');
+    else if (!locomotion(v.ch, a.target || a.shotT > 0 ? 'AimWalk' : 'Walk')) v.ch.play(a.target || a.shotT > 0 ? 'Aim' : 'Idle');
   }
   const vx = v.vx ?? a.head.x, vz = v.vz ?? a.head.z;
   v.ring.position.set(vx, 0.03, vz);
@@ -1546,7 +1708,10 @@ function spawnBullet(origin, dir, speed, team, shooter, color) {
   mesh.position.copy(origin);
   mesh.lookAt(_tmp.copy(origin).sub(dir));          // la traînée part vers l'arrière
   scene.add(mesh);
-  bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false });
+  // balle ennemie : partie de la poitrine (simulation), montrée seulement une fois sortie du canon
+  const hide = team === 'enemy' ? 0.42 : 0;
+  mesh.visible = !hide;
+  bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false, hide });
 }
 function clearBullets() { for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; }
 const _md = new V3();
@@ -1594,6 +1759,7 @@ function updateBullets() {
     if (!hit) {
       b.p.addScaledVector(_bd, len);
       b.mesh.position.copy(b.p);
+      if (b.hide > 0) { b.hide -= len; if (b.hide <= 0) b.mesh.visible = true; }
       b.life -= DT;
       if (b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
       continue;
@@ -1896,11 +2062,10 @@ function updateEnemies() {
     }
     if (e.seen >= e.need && e.cooldown <= 0 && Math.abs(diff) < 0.35) {
       e.cooldown = ENEMY_COOLDOWN;
-      const muzzle = new V3(e.x, 1.4, e.z).add(new V3(0.18, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
+      const muzzle = new V3(e.x, 1.43, e.z).add(new V3(0.05, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
       const aimAt = new V3(best.head.x, best.head.y - 0.35, best.head.z);
       spawnBullet(muzzle, aimAt.sub(muzzle).normalize(), BULLET_ENEMY, 'enemy', e, 0xff3355);
-      PFX.muzzle(muzzle, new V3(0, 0, -1).applyAxisAngle(new V3(0, 1, 0), e.yaw), true);
-      starBurst(muzzle, 0xff9a6a, 7, 0.2, 0.08);
+      e.shots = (e.shots || 0) + 1;     // l'éclair est dessiné au bout du vrai canon (voir la boucle d'affichage)
       sfx.enemyShot(muzzle);
       alertRoom(e.x, e.z, best.head.x, best.head.z);
     }
@@ -1980,6 +2145,7 @@ function simStep() {
   if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && hostage.alive && (tick - guard.alertTick) * DT >= L.exec) {
     tracer(new V3(guard.x, 1.3, guard.z), new V3(hostage.pos.x, 0.9, hostage.pos.z), 0xff3b3b);
     sfx.enemyShot(new V3(guard.x, 1.4, guard.z));
+    guard.shots = (guard.shots || 0) + 1;
     killHostage('Le garde a exécuté l’otage : l’assaut a été trop lent.');
   }
   if (!playing()) return;
@@ -2457,7 +2623,7 @@ renderer.setAnimationLoop(() => {
   if (playing()) {
     acc += dt;
     let n = 0;
-    while (acc >= DT && n++ < 8 && playing()) { simStep(); acc -= DT; }
+    while (acc >= DT && n++ < 8 && playing() && !window.__pauseSim) { simStep(); acc -= DT; }
   } else acc = 0;
   renderAlpha = playing() ? Math.min(1, acc / DT) : 1;
   // vos propres pas (plus discrets, dans la tête)
@@ -2478,14 +2644,29 @@ renderer.setAnimationLoop(() => {
     e.g.position.x = x; e.g.position.z = z; e.g.rotation.y = e.ch.vyaw;
     footstep(e.ch, x, z, dt, 0.5);
     if (e.stun > 0) e.ch.play('HandsUp', 0.15);
-    else if (!locomotion(e.ch)) e.ch.play(e.target || e.alertTick !== null ? 'Aim' : 'Idle');
+    else if (window.__forceAnim) { e.ch.play(window.__forceAnim, 0); e.ch.aiming = /Aim/.test(window.__forceAnim); }
+    else {
+      const armed = e.target || e.alertTick !== null;
+      e.ch.aiming = !!armed;
+      if (!locomotion(e.ch, armed ? 'AimWalk' : 'ReadyWalk')) e.ch.play(armed ? 'Aim' : 'Ready');
+    }
     // losange : rose au calme, jaune s'il a un doute, rouge s'il est alerté, blanc s'il est aveuglé
-    e.eyes.material.color.setHex(e.stun > 0 ? 0xffffff : e.alertTick !== null ? 0xff2244 : e.susp > 0 ? 0xffd84d : 0xff8090);
-    e.eyes.scale.setScalar(e.susp > 0 && e.alertTick === null ? 1.6 : 1);
+    // en préparation : petit losange de repère ; pendant l'assaut : bulle d'état seulement s'il se passe quelque chose
+    e.eyes.visible = state === 'plan';
     e.eyes.rotation.y += dt * 2;
+    const key = state === 'plan' ? null : e.stun > 0 ? '*' : e.alertTick !== null ? '!' : e.susp > 0 ? '?' : null;
+    if (key !== e.iconKey) { e.iconKey = key; e.iconT = 0; if (key) e.icon.material.map = STATUS_TEX[key]; }
+    e.icon.visible = !!key;
+    if (key) {
+      e.iconT += dt;
+      const t = e.iconT, pop = t < 0.18 ? 0.4 + (t / 0.18) * 0.9 : 1.3 - Math.min(0.3, (t - 0.18) * 2);
+      e.icon.scale.setScalar(0.3 * pop);
+      e.icon.position.y = 2.2 + Math.sin(t * 5) * 0.015;
+    }
   }
   // otage : il garde les mains levées jusqu'à la libération, puis les baisse
   if (hostage.ch && hostage.alive) hostage.ch.play(state === 'ended' && endInfo && endInfo.kind === 'win' || state === 'replayEnd' && endInfo && endInfo.kind === 'win' ? 'Idle' : 'HandsUp', 0.5);
+  restoreTouchedBones();
   for (const ch of animated) {
     if (ch.disposed) { animated.delete(ch); continue; }
     for (const [b, q] of ch.rest) b.quaternion.copy(q);
@@ -2499,6 +2680,16 @@ renderer.setAnimationLoop(() => {
     else if (e.susp > 0 && e.heard && e.alertTick === null) t = _tgt.set(e.heard[0], 1.5, e.heard[1]);
     else if (e.alertTick !== null && e.lastKnown) t = _tgt.set(e.lastKnown[0], 1.5, e.lastKnown[1]);
     lookAtTarget(e.ch, t, dt, e.stun > 0 ? 0.2 : 1);
+    blink(e.ch, dt);
+    const newShot = (e.shots || 0) !== (e.shotsSeen || 0);
+    e.shotsSeen = e.shots || 0;
+    if (newShot) e.ch.recoil = 1;
+    weaponPose(e.ch, dt);
+    if (newShot && e.ch.weapon) {
+      muzzleOf(e.ch, _mzP, _mzD);
+      PFX.muzzle(_mzP, _mzD, true, 0.45);
+      starBurst(_mzP, 0xff9a6a, 7, 0.2, 0.08, _mzD);
+    }
   }
   for (const a of actors) {
     const v = ghostVisuals[a.i];
@@ -2549,7 +2740,7 @@ renderer.setAnimationLoop(() => {
   updateHud();
   updateHelp();
   drawMap();
-  renderer.render(scene, camera);
+  renderer.render(scene, window.__dbgCam || camera);
 });
 // démarrage une fois les personnages chargés
 charsLoading.then(() => {
@@ -2565,6 +2756,6 @@ window.__breach = {
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,
-  help: helpPanels, pfx: PFX, get liveActorRef() { return liveActor; }, get sounds() { return Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.map((b) => +b.duration.toFixed(2))])); }, playTest: (n) => play(n, { pos: new V3(1, 1.5, 0) }), drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
+  help: helpPanels, pfx: PFX, THREE: { Vector3: V3, PerspectiveCamera: THREE.PerspectiveCamera }, get liveActorRef() { return liveActor; }, get sounds() { return Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.map((b) => +b.duration.toFixed(2))])); }, playTest: (n) => play(n, { pos: new V3(1, 1.5, 0) }), drawNow() { const d = helpLabels(); drawHelp('left', d.left); drawHelp('right', d.right); },
   throwAt(o, v) { queueThrow(new V3(...o), new V3(...v)); },
 };
