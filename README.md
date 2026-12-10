@@ -6,7 +6,8 @@ Jeu de tir tactique en VR pour Meta Quest, inspiré de Rainbow Six : planifiez l
 - **Le plan** : vue de haut (en VR, une maquette posée sur une table), vous tracez le chemin de chaque agent point par point, où il vise, où il attend le **GO** et où il lance sa **grenade flash**. Les cônes rouges montrent le champ de vision des ennemis. Un plan d'exemple est fourni.
 - **L'assaut** : vous incarnez l'agent choisi ; les autres suivent le plan, ripostent seuls et attendent votre GO. Des renforts peuvent surgir. Mode **observateur** pour regarder le plan s'exécuter.
 - **Rediffusion** vue d'en haut après chaque assaut (simulation déterministe).
-- Style **hologramme tactique** pour le décor ; personnages **low poly** animés (héros, méchant, otage) qui éclatent en morceaux quand ils sont touchés.
+- Style **hologramme tactique** pour le décor ; personnages **low poly** en **cel-shading avec contour BD**, animés (marche calée sur la vitesse, demi-tours lissés, tête et buste qui suivent la cible), qui éclatent en morceaux quand ils sont touchés.
+- **Ennemis plus vivants** : ils entendent les pas rapides (marcher lentement passe inaperçu), se retournent vers l'origine d'un bruit, font des pas de côté au combat.
 - **Décor destructible** : caisses (3 balles) et barils explosifs (rayon de 2,6 m).
 
 ## Jouer
