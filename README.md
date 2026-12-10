@@ -20,6 +20,10 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 **Quest — plan** : gâchette droite : point · grip droit : viser · A : attendre le GO · B : flash · gâchette gauche : agent suivant · Y : annuler (maintenu : effacer) · X : lancer.
 **Quest — assaut** : un pistolet dans chaque main · stick gauche/droit : se déplacer/tourner · gâchettes : tirer (rechargement automatique à vide, grip droit pour recharger les deux) · grip gauche maintenu puis relâché : flash · A : GO · Y : retour au plan · X : revoir. L'aide s'affiche au-dessus des manettes (clic stick gauche pour la masquer).
 
+## Mode discret
+
+Bouton B (VR) ou touche V : vous vissez un silencieux sur les deux pistolets. Le coup de feu n'alerte plus la pièce ; une balle qui frappe un mur fait seulement douter les ennemis proches, et un ennemi abattu ne donne l'alerte que si un camarade le voit tomber.
+
 ## Sons
 
 Vrais sons (pack fourni par Fabrice, `assets/sounds/`) : pistolets, fusils ennemis, pas, impacts sur les corps, ricochets, bois, explosions, rechargement, chargeur vide. Ils sont placés en 3D (HRTF : on entend d'où vient un tir ou des pas), avec un léger écho de pièce. Si un son manque, le son synthétisé d'origine prend le relais.

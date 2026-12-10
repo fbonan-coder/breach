@@ -244,6 +244,16 @@ export function createParticles(scene, renderer) {
       flashT = 0.06;
     },
 
+    // tir au silencieux : juste un filet de fumée au bout du silencieux, et la douille
+    muzzleSilent(p, dir) {
+      for (let i = 0; i < 4; i++) {
+        _v.copy(dir).multiplyScalar(rnd(0.3, 0.9)); _v.y += rnd(0.05, 0.2);
+        emit(smoke, p, _v, { T: rnd(1, 2), s0: 0.02, s1: rnd(0.12, 0.2), a: 0.25, c0: C(0xdde1e6), c1: C(0xa4aab2), drag: 3, grav: -0.1 });
+      }
+      _v.set(dir.z, 0, -dir.x).normalize().multiplyScalar(rnd(1.2, 2)); _v.y = rnd(1.5, 2.5);
+      debris(cubes, _p.copy(p).addScaledVector(dir, -0.3), 0xd4a838, [0.012, 0.025, 0.012], _v, rnd(1.5, 2.5));
+    },
+
     // impact sur un mur : étincelles qui retombent, poussière, petits éclats
     wallHit(p, n, enemy = false) {
       for (let i = 0; i < 12; i++) {

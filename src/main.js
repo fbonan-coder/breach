@@ -442,6 +442,10 @@ function makeGun(color = 0x67e8f9) {
   const grip = holo(new THREE.BoxGeometry(0.04, 0.11, 0.05), color, 0.25);
   grip.position.set(0, -0.07, 0); grip.rotation.x = 0.3;
   g.add(body, barrel, grip);
+  // silencieux (visible quand le mode discret est activé)
+  const sil = holo(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 10), 0xa7f3d0, 0.35);
+  sil.rotation.x = Math.PI / 2; sil.position.set(0, 0.015, -0.43); sil.visible = false;
+  g.add(sil); g.userData.sil = sil;
   return g;
 }
 const playerGun = new THREE.Group();          // pose de visée (enregistrée)
@@ -1032,6 +1036,8 @@ function updateListener() {
 }
 const sfx = {
   shot: (pos, live) => play('pistol', { pos, gain: live ? 0.55 : 0.45, rate: 1.05 }) || noise(2400, 0.6, 0.16),
+  silentShot: (pos, live) => { play('pistol', { pos, gain: live ? 0.07 : 0.05, rate: 2.4, wet: 0 }); play('empty', { pos, gain: 0.5, rate: 0.7, wet: 0 }) || noise(3500, 0.25, 0.05, 'highpass'); },
+  clip: () => play('clipin', { gain: 0.6, rate: 1.3, wet: 0 }) || beep(1400, 0.04, 0.1),
   enemyShot: (pos) => play('rifle', { pos, gain: 0.55, rate: 1.1 }) || noise(900, 0.7, 0.22),
   door: (pos) => play('wood', { pos, gain: 0.6, rate: 0.6 }) || noise(220, 0.8, 0.35),
   alert: () => { beep(880); setTimeout(() => beep(660), 130); },
@@ -1293,11 +1299,13 @@ function makeTag(text, color) {
   sp.scale.set(0.5, 0.25, 1);
   return sp;
 }
+let planBuiltXR = false;
 function rebuildPlanVisuals() {
   disposeGroup(planGroup);
   const inPlan = state === 'plan';
   const lk = Math.max((L.bounds[1] - L.bounds[0]) / 16, (L.bounds[3] - L.bounds[2]) / 12);
-  const TS = renderer.xr.isPresenting ? 0.9 : 2.6 * lk;   // taille des étiquettes (en VR, la maquette est réduite)
+  const TS = renderer.xr.isPresenting ? 0.38 : 2.6 * lk;  // taille des étiquettes (en VR, la maquette est vue de près : petites)
+  planBuiltXR = renderer.xr.isPresenting;
   team().forEach((ag, i) => {
     const sel = inPlan && i === selected;
     const op = inPlan ? (sel ? 1 : 0.22) : 0.3;
@@ -1534,6 +1542,7 @@ let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
 let actors = [], liveActor = null, liveRec = null, lastRun = null;
 let goCount = 0, tick = 0, alertTick = null, endInfo = null, replayGo = [];
 let shotQueued = false, throwQueued = null, pendingShots = [];
+let silencer = false;                 // mode discret du joueur (tirs étouffés)
 let runSeed = 1, reactOverride = null, spectator = false, autoGo = false;
 let ammo = MAG, reloadT = 0, flashes = FLASHES, idleTicks = 0;
 const grenades = [];
@@ -1712,6 +1721,28 @@ function alertRoom(x, z, sx = x, sz = z) {
   if (r < 0) return;
   for (const e of liveEnemies()) if (roomOf(e.x, e.z) === r) alertEnemy(e, sx, sz);
 }
+// bruit léger (impact d'une balle au silencieux) : les ennemis proches de la même pièce ont un doute et se retournent
+function noiseAt(at, r) {
+  const room = roomOf(at.x, at.z);
+  for (const e of liveEnemies()) {
+    if (e.alertTick !== null || e.stun > 0) continue;
+    if (Math.hypot(e.x - at.x, e.z - at.z) > r || roomOf(e.x, e.z) !== room) continue;
+    e.susp = Math.max(e.susp || 0, 0.7); e.heard = [at.x, at.z];
+  }
+}
+// un camarade tombe : seuls ceux qui le voient donnent l'alerte
+const _wit = new V3(), _wit2 = new V3();
+function witnesses(victim) {
+  _wit2.set(victim.x, 1.1, victim.z);
+  for (const e of liveEnemies()) {
+    if (e.alertTick !== null || e.stun > 0) continue;
+    const dx = victim.x - e.x, dz = victim.z - e.z, d = Math.hypot(dx, dz);
+    if (d > VIEW_DIST || d < 0.01) continue;
+    if ((dx * -Math.sin(e.yaw) + dz * -Math.cos(e.yaw)) / d < FOV_COS) continue;
+    if (!hasLOS(_wit.set(e.x, 1.68, e.z), _wit2)) continue;
+    alertEnemy(e, victim.x, victim.z);
+  }
+}
 function killActor(a) {
   if (!a.alive) return;
   a.alive = false;
@@ -1720,10 +1751,18 @@ function killActor(a) {
   else if (actors.every((o) => !o.alive)) endRun('fail', 'Toute l’équipe est tombée.');
 }
 const killLog = [];
-function killEnemy(e, at = null, dir = null) {
+function killEnemy(e, at = null, dir = null, silent = false) {
   killLog.push([state, tick, enemies.indexOf(e)]);
   e.alive = false;
   const p = at || new V3(e.x, 1.2, e.z);
+  if (silent) {
+    // élimination discrète : le corps se défait en morceaux, sans flammes ni fracas
+    explodeBody(new V3(e.x, 0, e.z), PALETTE.mechant, dir, 60);
+    comicPop(p, '#a7f3d0', 'PFFT…');
+    sfx.bodyHit(p);
+    e.g.visible = false; e.cone.visible = false;
+    return;
+  }
   explodeBody(new V3(e.x, 0, e.z), PALETTE.mechant, dir);
   starBurst(p, 0xffd080, 18, 0.7, 0.3);
   ringPop(p, 0xff8050, 0.9, 0.35);
@@ -1763,22 +1802,37 @@ function spawnBullet(origin, dir, speed, team, shooter, color) {
   // balle ennemie : partie de la poitrine (simulation), montrée seulement une fois sortie du canon
   const hide = team === 'enemy' ? 0.42 : 0;
   mesh.visible = !hide;
-  bullets.push({ p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false, hide });
+  const b = { p: origin.clone(), v: dir.clone().multiplyScalar(speed), team, shooter, life: 45 / speed, mesh, whooshed: false, hide };
+  bullets.push(b);
+  return b;
 }
 function clearBullets() { for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; }
 const _md = new V3();
-function fire(a, side = 'R') {
+function fire(a, side = 'R', silent = false) {
   a.shotT = 0.6;
   const gp = side === 'L' ? a.gun2 : a.gun, gq = side === 'L' ? a.gq2 : a.gq;
   if (a.aimHead) { _o.copy(a.head); _d.set(0, 0, -1).applyQuaternion(a.hq); }
   else { _o.copy(gp); _d.set(0, 0, -1).applyQuaternion(gq); }
-  spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
+  const bl = spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
   _md.set(0, 0, -1).applyQuaternion(gq);
+  if (silent) {
+    // tir étouffé : pas d'éclair, un filet de fumée, un « pfft », et personne n'est alerté par le coup de feu
+    bl.silent = true;
+    PFX.muzzleSilent(_tmp.copy(gp).addScaledVector(_md, 0.42), _md);
+    sfx.silentShot(gp.clone(), a.isLive);
+    return;
+  }
   PFX.muzzle(_tmp.copy(gp).addScaledVector(_md, 0.28), _md);
   muzzleStar(_tmp, a.isLive ? 0.32 : 0.42);
   starBurst(_tmp, 0xfff2b0, 7, 0.18, 0.07, _md);
   sfx.shot(gp.clone(), a.isLive);
   alertRoom(_o.x, _o.z, _o.x, _o.z);
+}
+function toggleSilencer() {
+  silencer = !silencer;
+  gunModel.userData.sil.visible = gunModelL.userData.sil.visible = silencer;
+  sfx.clip();
+  haptic('right', 0.4, 40);
 }
 function damageActor(a) {
   if (!a.alive) return;
@@ -1827,17 +1881,17 @@ function updateBullets() {
       wallMark(at, normal);
       PFX.wallHit(at, normal, b.team === 'enemy');
       if (Math.random() < 0.6) sfx.ping(at); else sfx.thwack(at);
-      if (b.team === 'agent') alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
+      if (b.team === 'agent') { if (b.silent) noiseAt(at, 3.5); else alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z); }
     } else if (hit.mesh && hit.maxHp) {
       starBurst(at, 0xffe08a, 10, 0.3, 0.2, normal);
       PFX.wallHit(at, normal);
-      if (b.team === 'agent') alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
+      if (b.team === 'agent') { if (b.silent) noiseAt(at, 3.5); else alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z); }
       damageProp(hit, at, _bd.clone());
     } else if (hit === 'hostage') {
       killHostage(`${AGENTS[b.shooter.i].name} a touché l’otage.`);
     } else if (b.team === 'agent') {
-      alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z);
-      killEnemy(hit, at, _bd);
+      if (b.silent) { killEnemy(hit, at, _bd, true); witnesses(hit); }
+      else { alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z); killEnemy(hit, at, _bd); }
     } else {
       starBurst(at, 0xff4060, 10, 0.3, 0.2);
       PFX.puff(at, AGENTS[hit.i].color);
@@ -1940,8 +1994,8 @@ function advanceGhost(a) {
   const f = a.rec.frames[a.cursor];
   if (!f) return;
   applyFrame(a, f);
-  if (f.s) pendingShots.push([a, 'R']);
-  if (f.s2) pendingShots.push([a, 'L']);
+  if (f.s) pendingShots.push([a, 'R', f.s === 2]);
+  if (f.s2) pendingShots.push([a, 'L', f.s2 === 2]);
   if (f.fb) spawnGrenade(f.fb);
   a.cursor++;
 }
@@ -1952,12 +2006,13 @@ function sampleLive(a) {
   if (!a.alive) return;
   const sR = guns.R.queued, sL = guns.L.queued, fb = throwQueued;
   guns.R.queued = guns.L.queued = false; throwQueued = null;
-  const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), g2: a.gun2.toArray(), gq2: a.gq2.toArray(), s: sR ? 1 : 0 };
-  if (sL) f.s2 = 1;
+  const sv = silencer ? 2 : 1;   // 2 = tir au silencieux
+  const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), g2: a.gun2.toArray(), gq2: a.gq2.toArray(), s: sR ? sv : 0 };
+  if (sL) f.s2 = sv;
   if (fb) f.fb = fb;
   liveRec.frames.push(f);
-  if (sR) pendingShots.push([a, 'R']);
-  if (sL) pendingShots.push([a, 'L']);
+  if (sR) pendingShots.push([a, 'R', silencer]);
+  if (sL) pendingShots.push([a, 'L', silencer]);
   if (fb) spawnGrenade(fb);
 }
 // ---- agent autonome : suit le plan, attend le GO, lance sa flash, tire sur ce qu'il voit
@@ -2190,7 +2245,7 @@ function simStep() {
     if (d.open) continue;
     if (actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
   }
-  for (const [a, side] of pendingShots) if (a.alive) fire(a, side);
+  for (const [a, side, sil] of pendingShots) if (a.alive) fire(a, side, sil);
   updateBullets();
   if (!playing()) return;
   updateGrenades();
@@ -2264,6 +2319,7 @@ function act(action) {
       if (action === 'primary') tryShoot(renderer.xr.isPresenting ? 'R' : null);
       else if (action === 'primaryL') tryShoot('L');
       else if (action === 'reload') tryReload();
+      else if (action === 'silencer') toggleSilencer();
       else if (action === 'go' && liveActor) { goCount++; liveRec.goTicks.push(tick + 1); sfx.go(); }
       else if (action === 'back') enterPlan();
       break;
@@ -2312,7 +2368,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Delete' || e.code === 'KeyC') planClear();
     return;
   }
-  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', Space: 'primary', Escape: 'back', Enter: 'next' };
+  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', KeyV: 'silencer', Space: 'primary', Escape: 'back', Enter: 'next' };
   if (map[e.code]) { e.preventDefault(); act(map[e.code]); }
   if (e.code === 'KeyF') {
     const o = camera.getWorldPosition(new V3());
@@ -2396,7 +2452,7 @@ function helpLabels() {
   };
   if (state === 'running' && liveActor) return {
     left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + MAG})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
-    right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + MAG})`], ['A', 'GO ! (l’équipe part)'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
+    right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + MAG})`], ['A', 'GO ! (l’équipe part)'], ['B', silencer ? 'silencieux : ôter' : 'silencieux : visser'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
   };
   return {
     left: L([['Stick', 'se déplacer'], ['X', state === 'running' ? '—' : 'revoir l’assaut'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
@@ -2515,6 +2571,7 @@ function pollXR(dt) {
         if (edge(0)) act('primary');
         if (edge(1)) act('reload');
         if (edge(4)) act(state === 'ended' ? 'next' : 'go');
+        if (edge(5) && state === 'running' && liveActor) act('silencer');
       }
       const ax = gp.axes[2] || 0;
       if (Math.abs(ax) > 0.7 && snapReady) {
@@ -2596,8 +2653,8 @@ function hudLines() {
         `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
         alert,
         `Équipe : ${team || '—'}`,
-        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}`,
-        vr ? 'Gâchettes : tirer · A GO · Grip G : flash · Y plan' : `Clic tirer · G GO · F flash · C s’accroupir · R plan`,
+        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}${silencer ? ' · SILENCIEUX' : ''}`,
+        vr ? 'Gâchettes : tirer · A GO · B silencieux · Grip G : flash · Y plan' : `Clic tirer · G GO · V silencieux · F flash · C s’accroupir · R plan`,
       ];
     case 'ended': return [
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
@@ -2766,6 +2823,7 @@ renderer.setAnimationLoop(() => {
     e.zone.visible = state === 'plan' && !e.pts && !e.reinf;
     if (e.zone.visible) { e.zone.position.set(e.home[0], 0.04, e.home[1]); e.zone.scale.setScalar(e.guard ? 0.5 + 0.4 : 1.3 + 0.4); }
   }
+  if (state === 'plan' && planBuiltXR !== renderer.xr.isPresenting) rebuildPlanVisuals();   // tailles VR / écran
   reticle.visible = state === 'plan' && reticleValid;
   if (reticle.visible) {
     reticle.position.set(reticlePos.x, 0.1, reticlePos.z);
