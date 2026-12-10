@@ -77,7 +77,7 @@ const LEVELS = [
     hostage: [-3, -2.2],
     props: [{ type: 'caisse', x: -0.8, z: -2.4 }, { type: 'caisse', x: 3.3, z: 0.5 }, { type: 'baril', x: 3.4, z: -2.6 }],
     spawns: [[0, 5, 0]],
-    plans: [[wp(0, 3.6, [0, 0]), wp(0, 2.2, [2.9, 1.2]), wp(-0.3, 1.2, [-2.2, -1.4])]],
+    plans: [[wp(0, 3.6, [0, 0]), wp(0, 2.2, [2.9, 1.2]), wp(-0.3, 1.2, [-2.2, -1.4]), wp(-2.1, -1.6, [-3, -2.2])]],
   },
   { // 2 — seul, une grande pièce avec une alcôve, des piliers et deux entrées
     name: 'Niveau 2 · Seul, la grande salle', short: 'Seul, une grande salle avec alcôve',
@@ -109,7 +109,7 @@ const LEVELS = [
     hostage: [-4.2, -3.2],
     props: [{ type: 'caisse', x: -4.2, z: 2.8 }, { type: 'caisse', x: 3.9, z: 2.7 }, { type: 'baril', x: 3.8, z: -3.3 }, { type: 'caisse', x: 0.4, z: -2.9 }],
     spawns: [[-3.5, 6, 0]],
-    plans: [[wp(-3.5, 4.8, [-3.5, 0]), wp(-3.5, 3.0, [2.8, 3.0]), wp(-3.0, 1.0, [1.5, 0.9]), wp(-2.6, -0.5, [-0.6, -2.8]), wp(-2.6, -1.9, [-3.2, -2.6])]],
+    plans: [[wp(-3.5, 4.8, [-3.5, 0]), wp(-3.5, 3.0, [2.8, 3.0]), wp(-3.0, 1.0, [1.5, 0.9]), wp(-2.6, -0.5, [-0.6, -2.8]), wp(-2.6, -1.9, [-3.2, -2.6]), wp(-3.4, -2.6, [-4.2, -3.2])]],
   },
   { // 3 — seul, un couloir qui dessert quatre pièces
     name: 'Niveau 3 · Seul, le couloir', short: 'Seul, un couloir et quatre pièces',
@@ -154,7 +154,7 @@ const LEVELS = [
     spawns: [[0, 7.2, 0]],
     plans: [[
       wp(0, 5.8, [0, 0]), wp(0, 3.6, [-0.2, -3.2]), wp(0, 3.5, [4.5, 3.8]), wp(0, 2.0, [-4.5, 3.6]), wp(-1.7, 2.0, [-4.5, 3.2]), wp(-1.7, 1.8, [-5, 1.2]), wp(0, 1.6, [0, -2]),
-      wp(0, -0.6, [-2, -4.2]), wp(2.2, -2.6, [4.4, -3.6]), wp(3.6, -3.0, [4.4, -3.6]),
+      wp(0, -0.6, [-2, -4.2]), wp(2.2, -2.6, [4.4, -3.6]), wp(3.6, -3.0, [4.4, -3.6]), wp(4.4, -3.6, [5.2, -4.2]),
     ]],
   },
   { // 4 — deux agents, deux pièces
@@ -182,7 +182,7 @@ const LEVELS = [
     props: [{ type: 'caisse', x: -1.0, z: 2.9 }, { type: 'baril', x: 4.1, z: -3.3 }, { type: 'baril', x: 1.1, z: 3.2 }],
     spawns: [[-2.5, -6.5, PI], [7.5, 1.5, PI / 2]],
     plans: [
-      [wp(-2.5, -5.3, [-2.5, 0], true), wp(-2.5, -4.6, [-3, 1.2], false, true), wp(-2.5, -2.6, [-3.4, 1.8]), wp(-1.6, -0.8, [-3.4, 1.8])],
+      [wp(-2.5, -5.3, [-2.5, 0], true), wp(-2.5, -4.6, [-3, 1.2], false, true), wp(-2.5, -2.6, [-3.4, 1.8]), wp(-1.6, -0.8, [-3.4, 1.8]), wp(-3.6, -0.2, [-3.4, 1.8]), wp(-3.4, 2.0, [-4, 2.8])],
       [wp(6.3, 1.5, [2, 1.5], true), wp(5.6, 1.5, [2.6, 0.4], false, true), wp(3.8, 1.0, [2.8, -2.6]), wp(3.8, 0.2, [3.4, 2.9])],
     ],
   },
@@ -225,9 +225,125 @@ const LEVELS = [
     ],
     spawns: [[-5, -8.5, PI], [0.5, 8.5, 0], [10.5, 0, PI / 2]],
     plans: [
-      [wp(-5, -6.6, [-5.6, 2.2], true, true), wp(-5, -4.6, [-6.2, 3.2]), wp(-4.2, -1.2, [-6.2, 3.6])],
+      [wp(-5, -6.6, [-5.6, 2.2], true, true), wp(-5, -4.6, [-6.2, 3.2]), wp(-4.2, -1.2, [-6.2, 3.6]), wp(-6.4, -0.4, [-6.2, 3.6]), wp(-6.4, 3.8, [-7, 4.6])],
       [wp(0.5, 7.3, [0.5, 0], true), wp(0.5, 6.6, [0.6, 1.0], false, true), wp(0.4, 4.6, [-1.3, -0.8]), wp(1.6, 1.6, [2.3, -4.8])],
       [wp(9.2, 0, [5, 0], true), wp(8.6, 0, [5.2, 0.8], false, true), wp(6.6, 0.2, [5.6, 4.6]), wp(6.6, -0.4, [5, -4.6])],
+    ],
+  },
+  { // 6 — seul, long : accueil, couloir miné, porte verrouillée, entrepôt, bureau
+    name: 'Niveau 6 · Seul, l’entrepôt', short: 'Seul : couloir miné, porte verrouillée',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 12,
+    bounds: [-7, 7, -9, 9],
+    rooms: [
+      { x0: 3, x1: 7, z0: -9, z1: -1, name: 'le bureau de l’otage' },
+      { x0: -7, x1: 3, z0: -9, z1: -1, name: 'l’entrepôt' },
+      { x0: -1, x1: 1, z0: -1, z1: 5, name: 'le couloir' },
+      { x0: 3, x1: 7, z0: 1, z1: 9, name: 'la salle de repos' },
+      { x0: -3, x1: 3, z0: 5, z1: 9, name: 'l’accueil' },
+    ],
+    walls: [
+      seg(-3, 9, -0.5, 9), seg(0.5, 9, 7, 9), seg(-3, 5, -3, 9),            // accueil (porte sud)
+      seg(3, 5, 3, 7), seg(3, 8, 3, 9), seg(3, 1, 3, 5), seg(7, 1, 7, 9), seg(3, 1, 7, 1),   // salle de repos (ouverture côté accueil)
+      seg(-3, 5, -1, 5), seg(1, 5, 3, 5), seg(-1, -1, -1, 5), seg(1, -1, 1, 5),          // couloir
+      seg(-7, -1, -0.5, -1), seg(0.5, -1, 7, -1),                           // porte verrouillée au bout du couloir
+      seg(-7, -9, 7, -9), seg(-7, -9, -7, -1), seg(7, -9, 7, -1),
+      seg(3, -9, 3, -6.5), seg(3, -5.5, 3, -1),                             // porte du bureau
+      [-3.5, -5, 0.6, 0.6, WALL_H],                                         // pilier
+      [-1, -7, 3.0, 0.6, 1.1],                                              // étagère basse
+      [5.5, -4, 1.4, 0.5, 0.9],                                             // bureau
+      [5.4, 4.5, 1.4, 0.6, 0.9],                                            // table de la salle de repos
+    ],
+    doors: [
+      { x: 0, z: 9, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
+      { x: 0, z: -1, along: 'x', swing: -PI / 2, out: [0, 1], name: 'du couloir', locked: true, noReinf: true },
+      { x: 3, z: -6, along: 'z', swing: PI / 2, out: [-1, 0], name: 'du bureau', noReinf: true },
+    ],
+    enemies: [
+      { x: 5.2, z: -7.2, face: [5.9, -8.2], guard: true },
+      { x: 4.4, z: -3.0, face: [3, -6] },
+      { x: -2, z: -3.2, face: [0, -1] },
+      { x: -5.8, z: -4.5, face: [0, -1] },
+      { path: [[-6, -8.0], [1.6, -8.0]], speed: 1.0 },
+      { x: 1.8, z: -5, face: [0, -1] },
+      { x: 5, z: 7, face: [3, 7.5] },
+      { x: 5.6, z: 2.4, face: [3, 4] },
+      { x: -2, z: 6.2, face: [0, 9] },
+      { reinf: true },
+    ],
+    hostage: [5.9, -8.2],
+    mines: [[0.35, 2.6], [-0.4, 0.4], [-0.5, -2.5], [2.2, -6.2]],
+    props: [
+      { type: 'caisse', x: -5.5, z: -2.2 }, { type: 'caisse', x: 1.8, z: -3.0 }, { type: 'caisse', x: -6, z: -7.9 },
+      { type: 'baril', x: -5, z: -7.8 }, { type: 'baril', x: 2.2, z: -8.2 }, { type: 'caisse', x: 6.2, z: 8.2 },
+    ],
+    spawns: [[0, 10.6, 0]],
+    plans: [[
+      wp(0, 9.6, [0, 6]), wp(0, 7.2, [-2, 6.2]), wp(1.5, 7.4, [5, 7]), wp(0, 4.6, [0, 0]), wp(0, 3.6, [0, 1]),
+      wp(0, -0.2, [0, -3]), wp(0, -2.0, [-2, -3.2]), wp(-0.2, -4.5, [1.8, -5]), wp(1.2, -5.8, [3, -6]),
+      wp(4.2, -6, [4.4, -3]), wp(5.0, -7.5, [5.9, -8.2]),
+    ]],
+  },
+  { // 7 — binôme, long : deux entrées, portes verrouillées, mines, chambre forte
+    name: 'Niveau 7 · Binôme, la résidence', short: 'Deux agents, chambre forte, mines',
+    agents: 2, react: 0.85, surprise: 1.3, exec: 13,
+    bounds: [-9, 9, -8, 8],
+    rooms: [
+      { x0: -2, x1: 2, z0: -8, z1: -4, name: 'la chambre forte' },
+      { x0: -5, x1: -2, z0: -8, z1: -4, name: 'la réserve' },
+      { x0: 2, x1: 9, z0: -8, z1: -4, name: 'le bureau' },
+      { x0: -9, x1: -5, z0: -8, z1: 8, name: 'l’aile ouest' },
+      { x0: 5, x1: 9, z0: -4, z1: 8, name: 'la cuisine' },
+      { x0: -5, x1: 5, z0: -4, z1: 8, name: 'le grand salon' },
+    ],
+    walls: [
+      seg(-9, -8, 9, -8), seg(-9, 8, 9, 8),
+      seg(-9, -8, -9, -2.5), seg(-9, -1.5, -9, 8),                         // porte ouest (verrouillée)
+      seg(9, -8, 9, 4.5), seg(9, 5.5, 9, 8),                               // porte est
+      seg(-5, -8, -5, -0.5), seg(-5, 0.5, -5, 8),                          // aile ouest | salon
+      seg(-5, -4, -4, -4), seg(-3, -4, -0.5, -4), seg(0.5, -4, 3, -4), seg(4, -4, 9, -4),
+      seg(-2, -8, -2, -4), seg(2, -8, 2, -4),
+      seg(5, -4, 5, -0.5), seg(5, 0.5, 5, 8),                              // salon | cuisine (verrouillée)
+      [-2.5, 2, 1.6, 0.6, 1.0], [2.5, 4.5, 0.6, 1.6, 1.0], [0, 1, 0.6, 0.6, WALL_H],
+      [-7, -5, 1.2, 0.6, 0.9], [7, 2, 1.4, 0.6, 1.0], [6.5, -6.5, 1.4, 0.5, 0.9],
+    ],
+    doors: [
+      { x: -9, z: -2, along: 'z', swing: PI / 2, out: [-1, 0], name: 'ouest', locked: true },
+      { x: 9, z: 5, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+      { x: -5, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de l’aile ouest', noReinf: true },
+      { x: -3.5, z: -4, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la réserve', noReinf: true },
+      { x: 0, z: -4, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la chambre forte', locked: true, noReinf: true },
+      { x: 3.5, z: -4, along: 'x', swing: PI / 2, out: [0, 1], name: 'du bureau', noReinf: true },
+      { x: 5, z: 0, along: 'z', swing: -PI / 2, out: [1, 0], name: 'de la cuisine', locked: true, noReinf: true },
+    ],
+    enemies: [
+      { x: 1.2, z: -5.6, face: [0, -6.8], guard: true },
+      { x: -3.6, z: -6.5, face: [-3.5, -4] },
+      { x: 4.5, z: -6, face: [3.5, -4] },
+      { x: 7.5, z: -7, face: [3.5, -4] },
+      { x: -1.5, z: -2.3, face: [-5, 0] },
+      { x: 2.2, z: -1.5, face: [5, 0] },
+      { path: [[-3.8, 6.5], [3.8, 6.5]], speed: 1.0 },
+      { x: -3.5, z: 4, face: [-5, 0] },
+      { x: -7, z: -6.5, face: [-9, -2] },
+      { x: -7.5, z: 5, face: [-9, -2] },
+      { x: 7.2, z: -2.5, face: [9, 5] },
+      { x: 6.5, z: 6.5, face: [9, 5] },
+      { reinf: true }, { reinf: true },
+    ],
+    hostage: [0, -6.8],
+    mines: [[-7.2, -0.6], [-3.4, 1.0], [0.6, -2.9], [7.2, 2.6], [6.6, -0.8]],
+    props: [
+      { type: 'caisse', x: -4.2, z: -7.2 }, { type: 'baril', x: -8.2, z: 7.2 }, { type: 'caisse', x: -6.2, z: 2.5 },
+      { type: 'baril', x: 4.2, z: 7.2 }, { type: 'caisse', x: 8.2, z: -2.8 }, { type: 'caisse', x: -1.2, z: 5.0 },
+    ],
+    spawns: [[-10.6, -2, -PI / 2], [10.6, 5, PI / 2]],
+    plans: [
+      [wp(-10, -2, [-7, -2], true), wp(-8.2, -2, [-7, -6.5]), wp(-7.4, -2.6, [-7, -6.5]), wp(-6.6, 0, [-7.5, 5]),
+        wp(-5.8, 0, [-1.5, -2.3]), wp(-4.2, 0.2, [-3.5, 4]), wp(-3.5, -3.0, [-3.6, -6.5]), wp(-0.6, -3.0, [0, -6]),
+        wp(0, -5.0, [1.2, -5.6]), wp(0.3, -5.9, [0, -6.8])],
+      [wp(10, 5, [7, 5], true), wp(8.2, 5, [6.5, 6.5]), wp(7, 1.2, [7.2, -2.5]), wp(6.2, 0, [2.2, -1.5]),
+        wp(3.6, 0, [2.2, -1.5]), wp(3.5, -3.0, [4.5, -6]), wp(3.5, -4.8, [7.5, -7]), wp(3.5, -3.0, [0, -3]),
+        wp(1.4, -3.0, [0, -6]), wp(0.2, -5.0, [1.2, -5.6]), wp(0.4, -5.9, [0, -6.8])],
     ],
   },
 ];
@@ -335,7 +451,7 @@ function buildLevelGeometry() {
   }
   doors = L.doors.map((d) => {
     const pivot = new THREE.Group();
-    const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), 0xfb923c, 0.14);
+    const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), d.locked ? 0xef4444 : 0xfb923c, d.locked ? 0.2 : 0.14);
     mesh.position.set(d.along === 'x' ? 0.5 : 0, 1.05, d.along === 'x' ? 0 : 0.5);
     pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, 0, d.along === 'x' ? d.z : d.z - 0.5);
     pivot.add(mesh);
@@ -354,7 +470,35 @@ function buildLevelGeometry() {
     const box = d.along === 'x'
       ? { minX: d.x - 0.5, maxX: d.x + 0.5, minZ: d.z - 0.05, maxZ: d.z + 0.05 }
       : { minX: d.x - 0.05, maxX: d.x + 0.05, minZ: d.z - 0.5, maxZ: d.z + 0.5 };
-    return { ...d, pivot, mesh, box, openMesh, openBox, open: false };
+    const door = { ...d, pivot, mesh, box, openMesh, openBox, open: false, lockedInit: !!d.locked, locked: !!d.locked, blown: false };
+    mesh.userData.door = door;
+    if (d.locked) {
+      // serrure renforcée côté poignée (des deux côtés du battant), avec un voyant rouge
+      const lock = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(d.along === 'x' ? 0.12 : 0.2, 0.18, d.along === 'x' ? 0.2 : 0.12), new THREE.MeshStandardMaterial({ color: 0x5b6470, metalness: 0.6, roughness: 0.4, flatShading: true }));
+      const led = new THREE.Mesh(new THREE.BoxGeometry(d.along === 'x' ? 0.04 : 0.22, 0.03, d.along === 'x' ? 0.22 : 0.04), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+      led.position.y = 0.06;
+      lock.add(body, led);
+      lock.position.set(d.along === 'x' ? 0.86 : 0, 1.0, d.along === 'x' ? 0 : 0.86);
+      mesh.parent.add(lock);
+      door.lockMesh = lock; door.lockLed = led;
+      door.lockPos = new V3(d.along === 'x' ? d.x + 0.36 : d.x, 1.0, d.along === 'x' ? d.z : d.z + 0.36);
+    }
+    return door;
+  });
+  // mines : un disque sombre au ras du sol, un voyant rouge qui clignote à peine
+  mines = (L.mines || []).map(([x, z], i) => {
+    const g = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.04, 9), new THREE.MeshStandardMaterial({ color: 0x2b3036, metalness: 0.5, roughness: 0.6, flatShading: true }));
+    disc.position.y = 0.02;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.025, 6), new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5, flatShading: true }));
+    cap.position.y = 0.05;
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+    led.position.set(0.07, 0.045, 0);
+    g.add(disc, cap, led);
+    g.position.set(x, 0, z);
+    levelGroup.add(g);
+    return { x, z, i, g, led, alive: true, mine: true };
   });
   // décor destructible : caisses (3 balles) et barils explosifs (1 balle)
   props = (L.props || []).map((d) => {
@@ -894,6 +1038,29 @@ const hostage = (() => {
   return { g, alive: true, pos: new V3(), ch: null };
 })();
 charsLoading.then(() => { hostage.ch = makeCharacter('otage'); hostage.g.add(hostage.ch.wrap); });
+// bouton « libérer » qui apparaît devant l'otage quand on s'approche
+const freeBtn = (() => {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.1, 28), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.07, 28), new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }));
+  const label = makeLabel('LIBÉRER', '#4ade80');
+  label.scale.multiplyScalar(0.28); label.position.y = 0.16; label.material.depthTest = false;
+  g.add(disc, ring, label);
+  g.renderOrder = 12; ring.renderOrder = 12; disc.renderOrder = 12;
+  g.visible = false;
+  scene.add(g);
+  return g;
+})();
+function updateFreeButton(t) {
+  const show = state === 'running' && liveActor && liveActor.alive && hostage.alive && !hostage.freed && nearHostage();
+  freeBtn.visible = !!show;
+  if (!show) return;
+  const h = camera.getWorldPosition(_tmp);
+  const dx = h.x - hostage.pos.x, dz = h.z - hostage.pos.z, d = Math.hypot(dx, dz) || 1;
+  freeBtn.position.set(hostage.pos.x + (dx / d) * 0.45, 1.15, hostage.pos.z + (dz / d) * 0.45);
+  freeBtn.lookAt(h.x, 1.15, h.z);
+  freeBtn.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
+}
 
 // ---------------------------------------------------------------- fantômes
 const TRAIL_LEN = 600;
@@ -1191,7 +1358,16 @@ const hurtVeil = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE
 hurtVeil.renderOrder = 30;
 camera.add(hurtVeil);
 let hurtT = 0;
+let blinkClock = 0;
+function updateLevelVisuals(dt) {
+  blinkClock += dt;
+  const planView = state === 'plan';
+  for (const m of mines) { m.g.visible = m.alive && !planView; m.led.visible = ((blinkClock + m.i * 0.37) % 1.6) < 0.08; }
+  for (const d of doors) if (d.lockLed) d.lockLed.visible = d.locked && (blinkClock % 1.2) < 0.9;
+  updateFreeButton(blinkClock);
+}
 function updateFx(dt) {
+  updateLevelVisuals(dt);
   if (state === 'running' || state === 'replay') PFX.ambient(dt);
   PFX.update(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
@@ -1214,7 +1390,7 @@ function clearFx() { for (const f of fx) scene.remove(f.obj); fx.length = 0; PFX
 
 // ---------------------------------------------------------------- géométrie de jeu
 const raycaster = new THREE.Raycaster();
-function blockers() { return wallMeshes.concat(props.filter((p) => p.alive).map((p) => p.mesh), doors.map((d) => (d.open ? d.openMesh : d.mesh))); }
+function blockers() { return wallMeshes.concat(props.filter((p) => p.alive).map((p) => p.mesh), doors.filter((d) => !d.blown).map((d) => (d.open ? d.openMesh : d.mesh))); }
 function wallHit(o, d, far) {
   raycaster.set(o, d); raycaster.far = far;
   return raycaster.intersectObjects(blockers(), false)[0] || null;
@@ -1245,7 +1421,7 @@ function hasLOS(from, to) {
   _dir.divideScalar(dist);
   return wallDist(from, _dir, dist) >= dist - 0.05;
 }
-function solidBoxes() { return wallBoxes.concat(props.filter((p) => p.alive).map((p) => p.box), doors.map((d) => (d.open ? d.openBox : d.box))); }
+function solidBoxes() { return wallBoxes.concat(props.filter((p) => p.alive).map((p) => p.box), doors.filter((d) => !d.blown).map((d) => (d.open ? d.openBox : d.box))); }
 function collide(x, z, r = 0.25) {
   for (const b of solidBoxes()) {
     const cx = Math.max(b.minX, Math.min(x, b.maxX));
@@ -1447,7 +1623,7 @@ function drawPanel() {
   g.fillText(`PLAN D’ASSAUT — ${L.name}`, 36, 70, W - 72);
   const bw = (W - 72 - (LEVELS.length - 1) * 14) / LEVELS.length;
   LEVELS.forEach((lv, n) => {
-    btn(36 + n * (bw + 14), 96, bw, 58, `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 26px system-ui' });
+    btn(36 + n * (bw + 14), 96, bw, 58, LEVELS.length > 5 ? `Niv. ${n + 1}` : `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 26px system-ui' });
   });
   g.fillStyle = '#8fb3c4'; g.font = '24px system-ui';
   g.fillText(`${L.short} — choisissez un agent, puis tracez son chemin.`, 36, 192, W - 72);
@@ -1542,6 +1718,7 @@ let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
 let actors = [], liveActor = null, liveRec = null, lastRun = null;
 let goCount = 0, tick = 0, alertTick = null, endInfo = null, replayGo = [];
 let shotQueued = false, throwQueued = null, pendingShots = [];
+let mines = [], charges = [], chargeQueued = null, freeQueued = false;
 let silencer = false;                 // mode discret du joueur (tirs étouffés)
 let runSeed = 1, reactOverride = null, spectator = false, autoGo = false;
 let ammo = MAG, reloadT = 0, flashes = FLASHES, idleTicks = 0;
@@ -1550,7 +1727,15 @@ const grenades = [];
 function resetWorld(seed) {
   runSeed = seed;
   const rng = mulberry32(seed);
-  for (const d of doors) { d.open = false; d.pivot.rotation.y = 0; dim(d.mesh, 1); }
+  for (const d of doors) {
+    d.open = false; d.pivot.rotation.y = 0; dim(d.mesh, 1);
+    d.locked = d.lockedInit; d.blown = false; d.pivot.visible = true;
+    if (d.lockMesh) d.lockMesh.visible = true;
+  }
+  for (const m of mines) { m.alive = true; m.g.visible = true; }
+  for (const c of charges) c.mesh.parent && c.mesh.parent.remove(c.mesh);
+  charges = []; chargeQueued = null; freeQueued = false;
+  hostage.freed = false;
   applyLook();
   for (const e of enemies) {
     e.alive = true; e.target = null; e.seen = 0; e.cooldown = 0; e.stun = 0; e.alertTick = null; e.rushing = false;
@@ -1562,7 +1747,7 @@ function resetWorld(seed) {
     if (e.reinf) {
       // renforts : porte et délai tirés au sort (graine enregistrée, donc rejouable)
       e.active = false;
-      const door = doors[Math.floor(rng() * doors.length)];
+      const rd = doors.filter((d) => !d.noReinf), door = rd[Math.floor(rng() * rd.length)];
       e.door = door;
       e.delay = Math.round((5 + rng() * 4) * 60);
       e.from = [door.x + door.out[0] * 3, door.z + door.out[1] * 3];
@@ -1743,6 +1928,108 @@ function witnesses(victim) {
     alertEnemy(e, victim.x, victim.z);
   }
 }
+// ---- portes verrouillées : on fait sauter la serrure d'une balle, ou on pose une charge
+const CHARGE_FUSE = 2.2, CHARGE_KILL = 1.7, CHARGE_STUN = 6;
+function doorSidePoint(d, side, dist) { return [d.x + d.out[0] * side * dist, d.z + d.out[1] * side * dist]; }
+function breachDoor(d, how, by = null, side = 1) {
+  if (!d.locked && how === 'shot') return;
+  d.locked = false;
+  if (d.lockMesh) d.lockMesh.visible = false;
+  const c = new V3(d.x, 1.0, d.z);
+  // les deux pièces de part et d'autre entendent
+  for (const sd of [1, -1]) { const [x, z] = doorSidePoint(d, sd, 0.8); alertRoom(x, z, d.x, d.z); }
+  if (how === 'shot') {
+    PFX.wallHit(d.lockPos, new V3(d.out[0], 0, d.out[1]));
+    PFX.metal(d.lockPos, [0x5b6470, 0x8a929c, 0x2b3036], 14);
+    starBurst(d.lockPos, 0xffe08a, 14, 0.4, 0.25);
+    comicPop(c, '#ffe14d', 'CLANG !');
+    sfx.metal(c); sfx.door(c);
+    openDoor(d);
+    return;
+  }
+  // charge : le battant vole en éclats ; souffle dirigé vers la pièce d'en face
+  d.blown = true; d.open = true; d.pivot.visible = false;
+  PFX.wood(new V3(d.x, 1.0, d.z), new V3(-d.out[0] * side, 0.3, -d.out[1] * side), 70);
+  PFX.blast(c, 1.3, 1.2);
+  fireball(c, 1.4);
+  starBurst(c, 0xffb050, 26, 2.0, 0.4);
+  comicPop(new V3(d.x, 1.6, d.z), '#ffe14d', 'BREACH !');
+  sfx.boom(1.1, c);
+  if (renderer.xr.isPresenting) { haptic('left', 0.8, 200); haptic('right', 0.8, 200); }
+  const room = roomOf(...doorSidePoint(d, -side, 0.8));
+  const [ix, iz] = doorSidePoint(d, -side, 0.5);
+  const inner = new V3(ix, 1.6, iz);       // le souffle part de l'embrasure, côté pièce
+  for (const e of liveEnemies()) {
+    if (roomOf(e.x, e.z) !== room) continue;
+    const dist = Math.hypot(e.x - d.x, e.z - d.z);
+    if (dist < CHARGE_KILL) killEnemy(e, null, _tmp.set(e.x - d.x, 0, e.z - d.z).normalize().clone());
+    else if (dist < CHARGE_STUN && hasLOS(inner, _tmp.set(e.x, 1.6, e.z))) e.stun = Math.max(e.stun, STUN);
+  }
+  for (const m of mines) if (m.alive && Math.hypot(m.x - d.x, m.z - d.z) < 1.6 && roomOf(m.x, m.z) === room) detonateMine(m);
+}
+function placeCharge(d, fromX, fromZ) {
+  if (!d.locked || charges.some((c) => c.d === d)) return;
+  // côté où se trouve celui qui la pose
+  const side = Math.sign((fromX - d.x) * d.out[0] + (fromZ - d.z) * d.out[1]) || 1;
+  const mesh = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.06), new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.8, flatShading: true }));
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+  led.position.set(0.06, 0.03, 0.035);
+  mesh.add(box, led);
+  mesh.position.set(d.x + d.out[0] * side * 0.08, 1.15, d.z + d.out[1] * side * 0.08);
+  mesh.rotation.y = Math.atan2(d.out[0] * side, d.out[1] * side);
+  levelGroup.add(mesh);
+  charges.push({ d, t: CHARGE_FUSE, side, mesh, led });
+  sfx.clip();
+}
+function updateCharges() {
+  for (let i = charges.length - 1; i >= 0; i--) {
+    const c = charges[i];
+    c.t -= DT;
+    const per = c.t > 1 ? 0.5 : 0.18;     // bips qui s'accélèrent
+    if (Math.floor((c.t + DT) / per) !== Math.floor(c.t / per)) beep(1500, 0.05, 0.08);
+    c.led.visible = (c.t % per) > per * 0.5;
+    if (c.t <= 0) { levelGroup.remove(c.mesh); charges.splice(i, 1); breachDoor(c.d, 'charge', null, c.side); }
+  }
+}
+// ---- mines : on marche dessus = mort ; on peut les faire sauter de loin d'une balle
+const MINE_TRIGGER = 0.5, MINE_KILL = 1.4;
+function detonateMine(m) {
+  if (!m.alive) return;
+  m.alive = false; m.g.visible = false;
+  const c = new V3(m.x, 0.3, m.z);
+  PFX.blast(c, 0.9, 1.0);
+  PFX.metal(new V3(m.x, 0.05, m.z), [0x2b3036, 0x3a4048, 0x5b6470], 20);
+  fireball(c, 1.1);
+  scorch(m.x, m.z);
+  comicPop(new V3(m.x, 1.0, m.z), '#ffe14d', 'BAM !');
+  sfx.boom(0.9, c);
+  alertRoom(m.x, m.z);
+  for (const a of actors) {
+    if (!a.alive || Math.hypot(a.head.x - m.x, a.head.z - m.z) > MINE_KILL) continue;
+    if (a.isLive) { hurtT = 0.6; haptic('left', 1, 300); haptic('right', 1, 300); }
+    a.hp = 0;
+    if (a.isLive || a.kind === 'ghost') { a.alive = false; killLog.push([state, tick, 'agent' + a.i, [+a.head.x.toFixed(1), +a.head.z.toFixed(1)]]); endRun('fail', `${AGENTS[a.i].name} (vous) a été pris dans l’explosion d’une mine.`); }
+    else killActor(a);
+  }
+  for (const e of liveEnemies()) if (Math.hypot(e.x - m.x, e.z - m.z) < MINE_KILL) killEnemy(e);
+  if (hostage.alive && Math.hypot(hostage.pos.x - m.x, hostage.pos.z - m.z) < MINE_KILL) killHostage('L’otage a été tué par une mine.');
+}
+function checkMines() {
+  for (const m of mines) {
+    if (!m.alive) continue;
+    if (actors.some((a) => a.alive && Math.hypot(a.head.x - m.x, a.head.z - m.z) < MINE_TRIGGER)) detonateMine(m);
+  }
+}
+// ---- libérer l'otage : aller jusqu'à lui et appuyer sur le bouton
+const FREE_DIST_LIVE = 1.7, FREE_DIST_AI = 1.3;
+function freeHostage(by) {
+  if (!hostage.alive || hostage.freed) return;
+  hostage.freed = true;
+  comicPop(new V3(hostage.pos.x, 2.0, hostage.pos.z), '#4ade80', 'LIBRE !');
+  if (hostage.ch) hostage.ch.play('Idle', 0.3);
+  endRun('win', `${AGENTS[by.i].name} a libéré l’otage en ${(tick * DT).toFixed(1)} s.`);
+}
 function killActor(a) {
   if (!a.alive) return;
   a.alive = false;
@@ -1828,6 +2115,16 @@ function fire(a, side = 'R', silent = false) {
   sfx.shot(gp.clone(), a.isLive);
   alertRoom(_o.x, _o.z, _o.x, _o.z);
 }
+function nearLockedDoor() {
+  if (!liveActor) return null;
+  const h = camera.getWorldPosition(_h0);
+  return doors.find((d) => d.locked && Math.hypot(h.x - d.x, h.z - d.z) < 1.8 && !charges.some((c) => c.d === d)) || null;
+}
+function nearHostage() {
+  if (!liveActor || !hostage.alive) return false;
+  const h = camera.getWorldPosition(_h0);
+  return Math.hypot(h.x - hostage.pos.x, h.z - hostage.pos.z) < FREE_DIST_LIVE;
+}
 function toggleSilencer() {
   silencer = !silencer;
   gunModel.userData.sil.visible = gunModelL.userData.sil.visible = silencer;
@@ -1848,10 +2145,11 @@ function updateBullets() {
     if (!b) continue;                     // la mission vient de se terminer (balles effacées)
     const len = b.v.length() * DT;
     _bd.copy(b.v).normalize();
-    let best = len, hit = null, normal = null;
+    let best = len, hit = null, normal = null, hitDoor = null;
     const wh = wallHit(b.p, _bd, len);
-    if (wh) { best = wh.distance; hit = wh.object.userData.prop || 'wall'; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
+    if (wh) { best = wh.distance; hit = wh.object.userData.prop || 'wall'; hitDoor = wh.object.userData.door || null; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
     if (b.team === 'agent') {
+      for (const m of mines) { if (!m.alive) continue; const t = raySphere(b.p, _bd, m.x, 0.04, m.z, 0.16); if (t < best) { best = t; hit = m; } }
       for (const e of liveEnemies()) { const t = rayEnemy(b.p, _bd, e); if (t < best) { best = t; hit = e; } }
       if (hostage.alive) { const t = rayHostage(b.p, _bd); if (t < best) { best = t; hit = 'hostage'; } }
     } else {
@@ -1875,7 +2173,11 @@ function updateBullets() {
     }
     const at = b.p.clone().addScaledVector(_bd, best);
     scene.remove(b.mesh); bullets.splice(i, 1);
-    if (hit === 'wall') {
+    if (hit.mine) {
+      detonateMine(hit);
+    } else if (hit === 'wall' && hitDoor && hitDoor.locked && b.team === 'agent' && at.distanceTo(hitDoor.lockPos) < 0.24) {
+      breachDoor(hitDoor, 'shot', b.shooter);
+    } else if (hit === 'wall') {
       starBurst(at, b.team === 'enemy' ? 0xff7a4d : 0xffe08a, 9, 0.3, 0.22, normal);
       ringPop(at, 0xffd27a, 0.25, 0.2, normal);
       wallMark(at, normal);
@@ -1997,6 +2299,8 @@ function advanceGhost(a) {
   if (f.s) pendingShots.push([a, 'R', f.s === 2]);
   if (f.s2) pendingShots.push([a, 'L', f.s2 === 2]);
   if (f.fb) spawnGrenade(f.fb);
+  if (f.cg !== undefined) placeCharge(doors[f.cg], a.head.x, a.head.z);
+  if (f.fr && Math.hypot(a.head.x - hostage.pos.x, a.head.z - hostage.pos.z) < FREE_DIST_LIVE) freeHostage(a);
   a.cursor++;
 }
 function sampleLive(a) {
@@ -2010,10 +2314,15 @@ function sampleLive(a) {
   const f = { h: a.head.toArray(), q: a.hq.toArray(), g: a.gun.toArray(), gq: a.gq.toArray(), g2: a.gun2.toArray(), gq2: a.gq2.toArray(), s: sR ? sv : 0 };
   if (sL) f.s2 = sv;
   if (fb) f.fb = fb;
+  if (chargeQueued !== null) { f.cg = chargeQueued; }
+  if (freeQueued) f.fr = 1;
   liveRec.frames.push(f);
   if (sR) pendingShots.push([a, 'R', silencer]);
   if (sL) pendingShots.push([a, 'L', silencer]);
   if (fb) spawnGrenade(fb);
+  if (chargeQueued !== null) placeCharge(doors[chargeQueued], a.head.x, a.head.z);
+  if (freeQueued && Math.hypot(a.head.x - hostage.pos.x, a.head.z - hostage.pos.z) < FREE_DIST_LIVE) freeHostage(a);
+  chargeQueued = null; freeQueued = false;
 }
 // ---- agent autonome : suit le plan, attend le GO, lance sa flash, tire sur ce qu'il voit
 function turnToward(a, yaw, pitch, rate) {
@@ -2032,7 +2341,8 @@ function updateAI(a) {
     const dx = e.x - a.x, dz = e.z - a.z, dist = Math.hypot(dx, dz);
     if (dist > VIEW_DIST || dist >= bestD) continue;
     const free = a.k >= a.pts.length;     // plan terminé : l'agent surveille tout autour de lui
-    if (!free && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
+    // hors du champ de vision, sauf si cet ennemi est en train de le viser (il l'entend, se retourne)
+    if (!free && !(e.target === a && e.seen > 0.25) && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
     if (!hasLOS(a.head, _eye.set(e.x, 1.3, e.z))) continue;
     best = e; bestD = dist;
   }
@@ -2051,6 +2361,30 @@ function updateAI(a) {
     return;                              // on s'arrête pour tirer
   }
   a.target = null; a.seen = 0;
+  // 1 bis. une mine repérée (tout près, ou devant soi) : on la fait sauter de loin
+  let mine = null, mineD = Infinity;
+  for (const m of mines) {
+    if (!m.alive) continue;
+    const dx = m.x - a.x, dz = m.z - a.z, dist = Math.hypot(dx, dz);
+    if (dist > 4.5 || dist >= mineD) continue;
+    if (dist > 3 && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
+    if (!hasLOS(a.head, _eye.set(m.x, 0.12, m.z))) continue;
+    mine = m; mineD = dist;
+  }
+  if (mine) {
+    // trop près pour tirer sans être pris dans le souffle : on recule d'abord
+    if (mineD < MINE_KILL + 0.5) {
+      const s = AI_SPEED * DT;
+      a.x -= ((mine.x - a.x) / mineD) * s; a.z -= ((mine.z - a.z) / mineD) * s;
+    }
+    const want = Math.atan2(-(mine.x - a.x), -(mine.z - a.z));
+    const err = turnToward(a, want, Math.atan2(0.04 - 1.68, mineD), 6);
+    if (mineD >= MINE_KILL + 0.5 && a.cooldown <= 0 && err < 0.02) { a.cooldown = AI_COOLDOWN * 2; aiPose(a); pendingShots.push([a, 'R']); }
+    aiPose(a);
+    return;
+  }
+  // 1 ter. l'otage est à portée : on le libère
+  if (hostage.alive && Math.hypot(a.x - hostage.pos.x, a.z - hostage.pos.z) < FREE_DIST_AI) { freeHostage(a); aiPose(a); return; }
   // 2. suivre le plan
   const wp = a.pts[a.k];
   if (!wp) { if (a.pts.length > 1 && a.pts[a.pts.length - 1].aim) faceAim(a, a.pts[a.pts.length - 1].aim); aiPose(a); return; }
@@ -2058,7 +2392,16 @@ function updateAI(a) {
   const dx = wp.x - a.x, dz = wp.z - a.z, d = Math.hypot(dx, dz);
   if (d > 0.04) {
     const s = Math.min(d, (alertTick === null ? 1.4 : AI_SPEED) * DT);   // discret tant que personne n'est alerté
-    a.x += (dx / d) * s; a.z += (dz / d) * s;
+    // une porte verrouillée barre le chemin : charge posée, on recule un peu et on attend
+    const nx = a.x + (dx / d) * s, nz = a.z + (dz / d) * s;
+    const ld = doors.find((o) => o.locked && nx > o.box.minX - 0.45 && nx < o.box.maxX + 0.45 && nz > o.box.minZ - 0.45 && nz < o.box.maxZ + 0.45);
+    if (ld) {
+      if (!charges.some((c) => c.d === ld)) placeCharge(ld, a.x, a.z);
+      turnToward(a, Math.atan2(-(ld.x - a.x), -(ld.z - a.z)), 0, 6);
+      aiPose(a);
+      return;
+    }
+    a.x = nx; a.z = nz;
     if (wp.aim) faceAim(a, wp.aim); else turnToward(a, Math.atan2(-dx, -dz), 0, 6);
     aiPose(a);
     return;
@@ -2093,7 +2436,7 @@ function updateEnemies() {
       const dx = e.to[0] - e.x, dz = e.to[1] - e.z, d = Math.hypot(dx, dz);
       if (d < 0.05) e.rushing = false;
       else { const s = Math.min(d, 3.2 * DT); e.x += (dx / d) * s; e.z += (dz / d) * s; }
-      if (!e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) openDoor(e.door);
+      if (!e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) { e.door.locked = false; if (e.door.lockMesh) e.door.lockMesh.visible = false; openDoor(e.door); }
       e.g.position.set(e.x, 0, e.z);
     } else if (e.pts && e.alertTick === null && !(e.susp > 0)) {
       e.ptime += DT;
@@ -2243,12 +2586,15 @@ function simStep() {
   }
   for (const d of doors) {
     if (d.open) continue;
-    if (actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
+    if (!d.locked && actors.some((a) => a.alive && Math.hypot(a.head.x - d.x, a.head.z - d.z) < DOOR_RADIUS)) openDoor(d);
   }
   for (const [a, side, sil] of pendingShots) if (a.alive) fire(a, side, sil);
   updateBullets();
   if (!playing()) return;
   updateGrenades();
+  updateCharges();
+  checkMines();
+  if (!playing()) return;
   updateEnemies();
   if (!playing()) return;
   const guard = enemies.find((e) => e.guard);
@@ -2262,12 +2608,12 @@ function simStep() {
   const pendingReinf = enemies.some((e) => e.reinf && !e.active) && alertTick !== null;
   if (!liveActor && state === 'running' || state === 'replay' && autoGo) {
     const waitingReinf = alertTick !== null && enemies.some((e) => e.reinf && !e.active);
-    const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length || waitingReinf;
+    const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length || charges.length || waitingReinf;
     idleTicks = busy ? 0 : idleTicks + 1;
-    if (idleTicks > 240) return endRun('fail', `Le plan est terminé, mais il reste ${liveEnemies().length} ennemi(s).`);
+    if (idleTicks > 240) return endRun('fail', 'Le plan est terminé, mais personne n’a libéré l’otage.');
   }
-  if (liveEnemies().length === 0 && hostage.alive && (!pendingReinf || alertTick === null)) endRun('win', `Otage libéré en ${(tick * DT).toFixed(1)} s.`);
-  else if (tick >= MAX_TICKS) endRun('fail', 'Temps écoulé.');
+  void pendingReinf;
+  if (tick >= MAX_TICKS) endRun('fail', 'Temps écoulé.');
 }
 
 // ---------------------------------------------------------------- actions joueur
@@ -2320,6 +2666,8 @@ function act(action) {
       else if (action === 'primaryL') tryShoot('L');
       else if (action === 'reload') tryReload();
       else if (action === 'silencer') toggleSilencer();
+      else if (action === 'charge') { const d = nearLockedDoor(); if (d) chargeQueued = doors.indexOf(d); }
+      else if (action === 'free') { if (nearHostage()) freeQueued = true; }
       else if (action === 'go' && liveActor) { goCount++; liveRec.goTicks.push(tick + 1); sfx.go(); }
       else if (action === 'back') enterPlan();
       break;
@@ -2368,7 +2716,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Delete' || e.code === 'KeyC') planClear();
     return;
   }
-  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', KeyV: 'silencer', Space: 'primary', Escape: 'back', Enter: 'next' };
+  const map = { KeyG: 'go', KeyH: 'go', KeyR: 'back', KeyN: 'replay', KeyE: 'reload', KeyV: 'silencer', KeyB: 'charge', KeyL: 'free', Space: 'primary', Escape: 'back', Enter: 'next' };
   if (map[e.code]) { e.preventDefault(); act(map[e.code]); }
   if (e.code === 'KeyF') {
     const o = camera.getWorldPosition(new V3());
@@ -2451,7 +2799,7 @@ function helpLabels() {
     right: R([['Gâchette', 'tableau : cliquer · maquette : point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
   };
   if (state === 'running' && liveActor) return {
-    left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + MAG})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
+    left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + MAG})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['X', 'charge sur une porte verrouillée'], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
     right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + MAG})`], ['A', 'GO ! (l’équipe part)'], ['B', silencer ? 'silencieux : ôter' : 'silencieux : visser'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
   };
   return {
@@ -2602,7 +2950,7 @@ function pollXR(dt) {
           if (vel.length() > 14) vel.setLength(14);
           queueThrow(p, vel);
         }
-        if (edge(4)) act('replay');
+        if (edge(4)) act(state === 'running' && liveActor ? 'charge' : 'replay');
         if (edge(5)) act('back');
         const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
         if (canMove() && Math.hypot(x, y) > 0.15) {
@@ -2613,6 +2961,8 @@ function pollXR(dt) {
       }
       if (edge(3)) helpVisible = !helpVisible;
     }
+    // libérer l'otage : toucher le bouton avec l'une ou l'autre main
+    if (state === 'running' && liveActor && freeBtn.visible && c.getWorldPosition(_cp).distanceTo(freeBtn.getWorldPosition(_tmp)) < 0.2) { act('free'); haptic(c.userData.hand, 1, 80); }
     c.userData.prev = gp.buttons.map((bt) => bt.pressed);
   }
 }
@@ -2638,6 +2988,13 @@ function hudLines() {
   const alert = guard.alertTick !== null && hostage.alive && guard.alive
     ? `⚠ OTAGE EN DANGER : ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
     : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
+  // indication contextuelle pour le joueur
+  let hint = '';
+  if (liveActor && state === 'running') {
+    if (nearHostage()) hint = vr ? '➜ Touchez le bouton vert pour libérer l’otage' : '➜ L : libérer l’otage';
+    else if (nearLockedDoor()) hint = vr ? '➜ Porte verrouillée : tirez dans la serrure ou X : poser une charge' : '➜ Porte verrouillée : tirez dans la serrure ou B : poser une charge';
+    else if (liveEnemies().length === 0 && hostage.alive) hint = '➜ Plus d’ennemis : allez libérer l’otage';
+  }
   const team = actors.filter((a) => a.kind === 'ai').map((a) => `${AGENTS[a.i].name}${!a.alive ? ' ✕' : a.waiting ? ' ⏸' : ''}`).join(' · ');
 
   switch (state) {
@@ -2652,9 +3009,9 @@ function hudLines() {
       return [
         `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
         alert,
-        `Équipe : ${team || '—'}`,
+        hint || `Équipe : ${team || '—'}`,
         `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}${silencer ? ' · SILENCIEUX' : ''}`,
-        vr ? 'Gâchettes : tirer · A GO · B silencieux · Grip G : flash · Y plan' : `Clic tirer · G GO · V silencieux · F flash · C s’accroupir · R plan`,
+        vr ? 'Gâchettes : tirer · A GO · B silencieux · X charge · Grip G : flash · Y plan' : `Clic tirer · G GO · V silencieux · B charge · L libérer · F flash · C accroupi · R plan`,
       ];
     case 'ended': return [
       endInfo.kind === 'win' ? '✔ MISSION RÉUSSIE' : '✕ ÉCHEC',
@@ -2694,7 +3051,7 @@ function drawMap() {
   g.fillStyle = '#06263a'; g.fillRect(tx(L.bounds[0]), tz(L.bounds[2]), (L.bounds[1] - L.bounds[0]) * s, (L.bounds[3] - L.bounds[2]) * s);
   g.fillStyle = '#22d3ee';
   for (const b of wallBoxes) g.fillRect(tx(b.minX), tz(b.minZ), (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
-  for (const d of doors) { g.fillStyle = d.open ? '#4ade80' : '#fb923c'; g.fillRect(tx(d.box.minX), tz(d.box.minZ), (d.box.maxX - d.box.minX) * s + 1, (d.box.maxZ - d.box.minZ) * s + 1); }
+  for (const d of doors) { if (d.blown) continue; g.fillStyle = d.open ? '#4ade80' : d.locked ? '#ef4444' : '#fb923c'; g.fillRect(tx(d.box.minX), tz(d.box.minZ), (d.box.maxX - d.box.minX) * s + 1, (d.box.maxZ - d.box.minZ) * s + 1); }
   // tracé du plan
   if (lastRun) lastRun.plans.forEach((p, i) => {
     g.strokeStyle = AGENTS[i].css + '88'; g.lineWidth = 1.5;
@@ -2866,7 +3223,7 @@ charsLoading.then(() => {
 
 // accès debug / tests
 window.__breach = {
-  act, hostage, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get props() { return props; },
+  act, hostage, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get mines() { return mines; }, get props() { return props; },
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,

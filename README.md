@@ -20,6 +20,13 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 **Quest — plan** : gâchette droite : point · grip droit : viser · A : attendre le GO · B : flash · gâchette gauche : agent suivant · Y : annuler (maintenu : effacer) · X : lancer.
 **Quest — assaut** : un pistolet dans chaque main · stick gauche/droit : se déplacer/tourner · gâchettes : tirer (rechargement automatique à vide, grip droit pour recharger les deux) · grip gauche maintenu puis relâché : flash · A : GO · Y : retour au plan · X : revoir. L'aide s'affiche au-dessus des manettes (clic stick gauche pour la masquer).
 
+## Objectif, portes verrouillées, mines
+
+- **Libérer l'otage** : rejoignez-le et touchez le bouton vert « LIBÉRER » (VR) ou appuyez sur L (écran). Un agent piloté par le plan le libère dès qu'il arrive à côté de lui. Neutraliser tous les ennemis ne suffit plus.
+- **Portes verrouillées** (rouges, serrure à voyant) : une balle dans la serrure l'ouvre (bruyant, les deux pièces sont alertées), ou une charge (B / bouton X, 2 s) fait voler le battant en éclats, tue les ennemis collés derrière et aveugle ceux de la pièce. Les agents du plan posent une charge tout seuls s'ils butent sur une porte verrouillée.
+- **Mines** : discrètes, au ras du sol, invisibles sur la maquette. Marcher dessus tue ; une balle les fait sauter de loin. Les agents du plan abattent celles qu'ils repèrent.
+- **Niveaux 6 et 7** : l'entrepôt (seul, couloir miné, porte verrouillée) et la résidence (binôme, deux portes verrouillées et une chambre forte, cinq mines).
+
 ## Mode discret
 
 Bouton B (VR) ou touche V : vous vissez un silencieux sur les deux pistolets. Le coup de feu n'alerte plus la pièce ; une balle qui frappe un mur fait seulement douter les ennemis proches, et un ennemi abattu ne donne l'alerte que si un camarade le voit tomber.
