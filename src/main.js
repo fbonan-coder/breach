@@ -528,6 +528,185 @@ const LEVELS = [
         wp(6.5, -3.2, [6, -6.6]), wp(6.8, -4.2, [4.2, -3.4])],
     ],
   },
+  { // 11 — seul, contre-attaque : la galerie d'art
+    name: 'Niveau 11 · Contre-attaque, la galerie', short: 'Seul : des renforts surgissent après la libération',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 12,
+    bounds: [-5, 5, -9, 9],
+    exit: { x: 0, z: 10.8, r: 1.3 },
+    rooms: [
+      { x0: -5, x1: 5, z0: -9, z1: -4, name: 'la réserve' },
+      { x0: -5, x1: 5, z0: -4, z1: 4, name: 'la galerie' },
+      { x0: -5, x1: 5, z0: 4, z1: 9, name: 'le hall' },
+    ],
+    walls: [
+      seg(-5, 9, -0.5, 9), seg(0.5, 9, 5, 9), seg(-5, -9, 5, -9),
+      seg(-5, -9, -5, 6), seg(-5, 7, -5, 9),                             // porte de service ouest (hall)
+      seg(5, -9, 5, -0.5), seg(5, 0.5, 5, 9),                            // porte de service est (galerie)
+      seg(-5, 4, -1.5, 4), seg(1.5, 4, 5, 4),                            // grande ouverture hall | galerie
+      seg(-5, -4, -0.5, -4), seg(0.5, -4, 5, -4),                        // porte de la réserve
+      [-2.6, 0.4, 0.3, 2.6, WALL_H], [2.6, -0.6, 0.3, 2.6, WALL_H],      // cimaises
+    ],
+    doors: [
+      { x: 0, z: 9, along: 'x', swing: PI / 2, out: [0, 1], name: 'principale' },
+      { x: -5, z: 6.5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de service ouest', noReinf: true },
+      { x: 5, z: 0, along: 'z', swing: -PI / 2, out: [1, 0], name: 'de service est', noReinf: true },
+      { x: 0, z: -4, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la réserve', noReinf: true },
+    ],
+    enemies: [
+      { x: 1.2, z: -7.0, face: [0, -8], guard: true },
+      { x: -3, z: -6, face: [0, -4] },
+      { x: -3.6, z: 2.4, face: [0, 4] },
+      { x: 3.8, z: -2.6, face: [0, 4] },
+      { x: 3.5, z: 7.4, face: [0, 9] },
+      { reinf: true },
+      // contre-attaque : deux par la porte de service est (galerie), un par l'ouest (hall), juste avant la sortie
+      { wave: true, after: 2.5, door: 2, from: [7.5, 0], route: [[5.6, 0], [3.6, 1.6]] },
+      { wave: true, after: 3.2, door: 2, from: [7.5, 0], route: [[5.6, 0], [3.8, 0.2]] },
+      { wave: true, after: 7.5, door: 1, from: [-7.5, 6.5], route: [[-5.6, 6.5], [-3.4, 6.8]] },
+    ],
+    hostage: [0, -8],
+    mines: [],
+    props: [{ type: 'caisse', x: -4.1, z: -8.1 }, { type: 'caisse', x: 4.1, z: -5.0 }, { type: 'baril', x: 4.2, z: 8.2 }],
+    furniture: [
+      { type: 'canape', x: -3.6, z: -1.6, r: 1 }, { type: 'plante', x: 4.4, z: 3.4 }, { type: 'plante', x: -4.4, z: -3.4 },
+      { type: 'armoire', x: 2.0, z: -8.55 }, { type: 'armoire', x: -2.0, z: -8.55 }, { type: 'table', x: -3.2, z: 8.2 }, { type: 'chaise', x: -3.2, z: 7.55 },
+    ],
+    spawns: [[0, 10.6, 0]],
+    plans: [[
+      wp(0, 9.6, [0, 7]), wp(0, 8.4, [3.5, 7.4]), wp(0, 5, [-3.6, 2.4]), wp(0.4, 2.4, [3.8, -2.6]), wp(0, -3.2, [0, -6]),
+      wp(0, -5, [-3, -6]), wp(0.4, -6.2, [1.2, -7]), wp(0.3, -7.0, [0, -8]),
+      wp(0, -3.4, [4, 0]), wp(0, -0.4, [5, 0]), wp(0, 1.8, [4, 1]), wp(0, 5.4, [-5, 6.5]), wp(0, 10.7, [0, 12]),
+    ]],
+  },
+  { // 12 — binôme, contre-attaque : l'hôtel
+    name: 'Niveau 12 · Contre-attaque, l’hôtel', short: 'Deux agents : la suite, puis l’embuscade du couloir',
+    agents: 2, react: 0.9, surprise: 1.3, exec: 12,
+    bounds: [-9, 9, -5, 5],
+    exit: { x: -10.9, z: 0, r: 1.3 },
+    rooms: [
+      { x0: -3, x1: 3, z0: -5, z1: -1, name: 'la suite' },
+      { x0: -9, x1: -3, z0: -5, z1: -1, name: 'la chambre 101' },
+      { x0: 3, x1: 9, z0: -5, z1: -1, name: 'la chambre 103' },
+      { x0: -9, x1: -3, z0: 1, z1: 5, name: 'la chambre 102' },
+      { x0: -3, x1: 3, z0: 1, z1: 5, name: 'le local technique' },
+      { x0: 3, x1: 9, z0: 1, z1: 5, name: 'la chambre 104' },
+      { x0: -9, x1: 9, z0: -1, z1: 1, name: 'le couloir' },
+    ],
+    walls: [
+      seg(-9, -5, 9, -5), seg(-9, 5, -0.5, 5), seg(0.5, 5, 9, 5),
+      seg(-9, -5, -9, -0.5), seg(-9, 0.5, -9, 5), seg(9, -5, 9, -0.5), seg(9, 0.5, 9, 5),
+      seg(-9, -1, -6.5, -1), seg(-5.5, -1, -0.5, -1), seg(0.5, -1, 5.5, -1), seg(6.5, -1, 9, -1),
+      seg(-9, 1, -6.5, 1), seg(-5.5, 1, -0.5, 1), seg(0.5, 1, 5.5, 1), seg(6.5, 1, 9, 1),
+      seg(-3, -5, -3, -1), seg(3, -5, 3, -1), seg(-3, 1, -3, 5), seg(3, 1, 3, 5),
+    ],
+    doors: [
+      { x: -9, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'ouest' },
+      { x: 9, z: 0, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+      { x: 0, z: 5, along: 'x', swing: PI / 2, out: [0, 1], name: 'de livraison', noReinf: true },
+      { x: -6, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la 101', noReinf: true },
+      { x: 0, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la suite', locked: true, noReinf: true },
+      { x: 6, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la 103', noReinf: true },
+      { x: -6, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la 102', noReinf: true },
+      { x: 0, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'du local technique', noReinf: true },
+      { x: 6, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la 104', noReinf: true },
+    ],
+    enemies: [
+      { x: 1.2, z: -3.6, face: [0, -4.2], guard: true },
+      { x: -1.8, z: -2.2, face: [0, -1] },
+      { x: -6.5, z: -3.4, face: [-6, -1] },
+      { x: 6.6, z: -3.4, face: [6, -1] },
+      { x: -6.6, z: 3.4, face: [-6, 1] },
+      { x: 6.4, z: 3.4, face: [6, 1] },
+      { path: [[-4.5, 0], [4.5, 0]], speed: 0.8 },
+      { reinf: true },
+      // contre-attaque : par le local technique (porte de livraison) et par la porte est
+      { wave: true, after: 2.0, door: 2, from: [0, 7], route: [[0, 5.6], [0, 3.2], [-1.2, 2.2]] },
+      { wave: true, after: 2.6, door: 2, from: [0, 7], route: [[0, 5.6], [0, 3.2], [1.4, 2.4]] },
+      { wave: true, after: 4.0, door: 1, from: [11, 0], route: [[9.6, 0], [6.5, 0.2]] },
+      { wave: true, after: 4.8, door: 1, from: [11, 0], route: [[9.6, 0], [7.6, -0.3]] },
+    ],
+    hostage: [0, -4.2],
+    mines: [[4.2, 0.2]],
+    props: [{ type: 'caisse', x: 2.2, z: 4.1 }, { type: 'baril', x: -2.3, z: 4.3 }],
+    furniture: [
+      { type: 'lit', x: -1.6, z: -3.9, r: 1 }, { type: 'canape', x: 2.45, z: -2.6, r: 3 },
+      { type: 'lit', x: -7.9, z: -3.5, r: 1 }, { type: 'lit', x: 7.9, z: -3.5, r: 3 }, { type: 'lit', x: -7.9, z: 3.5, r: 1 }, { type: 'lit', x: 7.9, z: 3.5, r: 3 },
+      { type: 'serveur', x: -2.35, z: 3.6, r: 1 }, { type: 'plante', x: -4.2, z: -4.5 }, { type: 'plante', x: 4.2, z: 4.5 },
+    ],
+    spawns: [[-10.6, 0, -PI / 2], [10.6, 0, PI / 2]],
+    plans: [
+      [wp(-10, 0, [-7, 0], true), wp(-8.2, 0, [-4, 0]), wp(-6, 0, [-6, -3]), wp(-6, 0.2, [-6, 3]), wp(0, 0.2, [0, -3]),
+        wp(0, -1.8, [-1.8, -2.2]), wp(0.2, -2.8, [1.2, -3.6]), wp(-0.2, -3.2, [0, -4.2]),
+        wp(0, -0.4, [0, 3]), wp(-4, 0, [-9, 0]), wp(-10.9, 0, [-12, 0])],
+      [wp(10, 0, [7, 0], true), wp(8.2, 0, [4, 0]), wp(6, 0, [6, -3]), wp(6, -0.2, [6, 3]), wp(1.4, 0, [0, 3]),
+        wp(1.2, 0.2, [9, 0])],
+    ],
+  },
+  { // 13 — trois agents, contre-attaque : l'usine
+    name: 'Niveau 13 · Contre-attaque, l’usine', short: 'Trois agents : tenir jusqu’à la sortie sous le feu',
+    agents: 3, react: 0.85, surprise: 1.3, exec: 13,
+    bounds: [-9, 9, -9, 9],
+    exit: { x: 0, z: 10.8, r: 1.4 },
+    rooms: [
+      { x0: -3, x1: 3, z0: -9, z1: -3, name: 'le bureau du contremaître' },
+      { x0: -9, x1: -3, z0: -9, z1: -3, name: 'le vestiaire' },
+      { x0: 3, x1: 9, z0: -9, z1: -3, name: 'l’atelier' },
+      { x0: -9, x1: 9, z0: -3, z1: 9, name: 'la halle' },
+    ],
+    walls: [
+      seg(-9, -9, 9, -9), seg(-9, 9, -0.5, 9), seg(0.5, 9, 9, 9),
+      seg(-9, -9, -9, 2.5), seg(-9, 3.5, -9, 9), seg(9, -9, 9, 2.5), seg(9, 3.5, 9, 9),
+      seg(-9, -3, -6.5, -3), seg(-5.5, -3, -0.5, -3), seg(0.5, -3, 5.5, -3), seg(6.5, -3, 9, -3),
+      seg(-3, -9, -3, -3), seg(3, -9, 3, -3),
+      [-5, 4.5, 2.6, 1.2, 2.6], [5, 4.5, 2.6, 1.2, 2.6], [-5.6, 0.2, 1.2, 2.4, 2.6], [5.6, 0.2, 1.2, 2.4, 2.6],   // conteneurs
+      [-2.2, 6.8, 1.0, 1.0, 1.6], [2.2, 6.8, 1.0, 1.0, 1.6],                                                  // palettes
+    ],
+    doors: [
+      { x: 0, z: 9, along: 'x', swing: PI / 2, out: [0, 1], name: 'sud' },
+      { x: -9, z: 3, along: 'z', swing: PI / 2, out: [-1, 0], name: 'ouest' },
+      { x: 9, z: 3, along: 'z', swing: -PI / 2, out: [1, 0], name: 'est' },
+      { x: -6, z: -3, along: 'x', swing: PI / 2, out: [0, 1], name: 'du vestiaire', noReinf: true },
+      { x: 0, z: -3, along: 'x', swing: PI / 2, out: [0, 1], name: 'du bureau', locked: true, noReinf: true },
+      { x: 6, z: -3, along: 'x', swing: PI / 2, out: [0, 1], name: 'de l’atelier', noReinf: true },
+    ],
+    enemies: [
+      { x: 1.2, z: -6.6, face: [0, -7.6], guard: true },
+      { x: -1.6, z: -4.4, face: [0, -3] },
+      { x: -6.2, z: -6.4, face: [-6, -3] },
+      { x: 6.2, z: -6.4, face: [6, -3] },
+      { x: -7.4, z: 6.6, face: [-9, 3] },
+      { x: 7.4, z: 6.6, face: [9, 3] },
+      { path: [[-3, -1.4], [3, -1.4]], speed: 0.9 },
+      { x: -3.4, z: 2.4, face: [0, 9] },
+      { x: 3.4, z: 2.4, face: [0, 9] },
+      { reinf: true }, { reinf: true },
+      // contre-attaque en trois temps : flancs ouest et est, puis la porte sud (la sortie)
+      { wave: true, after: 2.5, door: 1, from: [-11, 3], route: [[-9.6, 3], [-7.4, 2.4]] },
+      { wave: true, after: 3.1, door: 1, from: [-11, 3], route: [[-9.6, 3], [-7.6, 5.6]] },
+      { wave: true, after: 2.8, door: 2, from: [11, 3], route: [[9.6, 3], [7.4, 2.4]] },
+      { wave: true, after: 3.4, door: 2, from: [11, 3], route: [[9.6, 3], [7.6, 5.6]] },
+      { wave: true, after: 7.0, door: 0, from: [0, 11], route: [[0, 9.6], [-0.8, 8.0]] },
+      { wave: true, after: 7.6, door: 0, from: [0, 11], route: [[0, 9.6], [0.9, 7.9]] },
+    ],
+    hostage: [0, -7.6],
+    mines: [[0, -2.0], [-7.6, -0.4], [7.6, -0.4]],
+    props: [{ type: 'baril', x: -3.6, z: 8.2 }, { type: 'baril', x: 3.6, z: 8.2 }, { type: 'baril', x: 8.3, z: -8.3 }, { type: 'caisse', x: -8.2, z: -8.2 }, { type: 'caisse', x: -1.2, z: 4.0 }],
+    furniture: [
+      { type: 'bureau', x: -1.4, z: -8.3 }, { type: 'chaise', x: -1.4, z: -7.65, r: 2 }, { type: 'armoire', x: 2.65, z: -5.2, r: 3 },
+      { type: 'armoire', x: -8.65, z: -5.4, r: 1 }, { type: 'armoire', x: -8.65, z: -6.5, r: 1 }, { type: 'table', x: -5.2, z: -8.2 },
+      { type: 'table', x: 5.0, z: -8.2 }, { type: 'serveur', x: 8.45, z: -5.6, r: 3 }, { type: 'plante', x: -8.4, z: 8.4 }, { type: 'plante', x: 8.4, z: 8.4 },
+    ],
+    spawns: [[-10.6, 3, -PI / 2], [0, 10.6, 0], [10.6, 3, PI / 2]],
+    plans: [
+      [wp(-10, 3, [-7, 3], true), wp(-8.2, 3, [-7.4, 6.6]), wp(-7.6, 2.4, [-3.4, 2.4]), wp(-7.6, 1.4, [-7.6, -0.4]), wp(-6.6, -1.6, [-3, -1.4]),
+        wp(-6, -2.2, [-6.2, -6.4]), wp(-6, -4, [-6.2, -6.4]), wp(-6, -2.2, [-3, 0]), wp(-4.6, -2.0, [-9, 3]), wp(-4.2, 2.4, [-9, 3]), wp(-7.4, 3.2, [-0.8, 8]), wp(-7.2, 7.2, [-0.8, 8])],
+      [wp(0, 10, [0, 7], true), wp(0, 8.4, [-3.4, 2.4]), wp(0, 6, [3.4, 2.4]), wp(0, 3, [0, -1.4]), wp(0, -0.6, [0, -3]),
+        wp(0, -4.2, [-1.6, -4.4]), wp(0.4, -5.6, [1.2, -6.6]), wp(0.3, -6.6, [0, -7.6]),
+        wp(0, -3.6, [0, 0]), wp(0, -0.6, [-6, 3]), wp(0, 3, [6, 3]), wp(0, 6, [0, 9]), wp(0, 10.8, [0, 12])],
+      [wp(10, 3, [7, 3], true), wp(8.2, 3, [7.4, 6.6]), wp(7.6, 2.4, [3.4, 2.4]), wp(7.6, 1.4, [7.6, -0.4]), wp(6.6, -1.6, [3, -1.4]),
+        wp(6, -2.2, [6.2, -6.4]), wp(6, -4, [6.2, -6.4]), wp(6, -2.2, [3, 0]), wp(4.6, -2.0, [9, 3]), wp(4.2, 2.4, [9, 3]), wp(7.4, 3.2, [0.8, 8]), wp(7.2, 7.2, [0.8, 8])],
+    ],
+  },
 ];
 let levelIdx = 0, L = LEVELS[0];
 const team = () => AGENTS.slice(0, L.agents);
@@ -1298,12 +1477,12 @@ function enemyModel() {
 }
 function buildEnemies() {
   enemies = L.enemies.map((d) => {
-    const e = { ...d, ...enemyModel(), home: [d.x, d.z], alive: true, active: !d.reinf, target: null, seen: 0, cooldown: 0, stun: 0, react: L.react };
+    const e = { ...d, reinf: !!(d.reinf || d.wave), door0: d.door, door: null, ...enemyModel(), home: [d.x, d.z], alive: true, active: !(d.reinf || d.wave), target: null, seen: 0, cooldown: 0, stun: 0, react: L.react };
     if (d.path) {
       e.pts = d.path;
       e.len = d.path.reduce((s, p, i) => { const q = d.path[(i + 1) % d.path.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
       e.phase = 0;
-    } else if (!d.reinf) {
+    } else if (!d.reinf && !d.wave) {
       e.baseYaw = Math.atan2(-(d.face[0] - d.x), -(d.face[1] - d.z));
     }
     return e;
@@ -2036,7 +2215,17 @@ function resetWorld(seed) {
     e.strafeT = 0.8 + e.crng() * 1.2; e.strafeLeft = 0; e.strafeDir = 1;
     if (e.ch) { e.ch.vyaw = null; e.ch.lastX = null; e.ch.vspeed = 0; }
     e.react = (reactOverride ?? L.react) + (rng() - 0.5) * 0.2;
-    if (e.reinf) {
+    if (e.wave) {
+      // contre-attaque : surgit quelques secondes après la libération de l'otage, par un chemin fixé
+      e.active = false;
+      e.door = e.door0 !== undefined ? doors[e.door0] : null;
+      e.delay = Math.round(e.after * 60);
+      e.ri = 0;
+      e.x = e.from[0]; e.z = e.from[1];
+      e.to = e.route[e.route.length - 1];
+      e.yaw = Math.atan2(-(e.route[0][0] - e.x), -(e.route[0][1] - e.z));
+      e.g.visible = false;
+    } else if (e.reinf) {
       // renforts : porte et délai tirés au sort (graine enregistrée, donc rejouable)
       e.active = false;
       const rd = doors.filter((d) => !d.noReinf), door = rd[Math.floor(rng() * rd.length)];
@@ -2365,7 +2554,7 @@ function updateHostageEscort() {
 const FREE_DIST_LIVE = 1.7, FREE_DIST_AI = 1.3;
 function freeHostage(by) {
   if (!hostage.alive || hostage.freed) return;
-  hostage.freed = true;
+  hostage.freed = true; hostage.freeTick = tick;
   comicPop(new V3(hostage.pos.x, 2.0, hostage.pos.z), '#4ade80', 'LIBRE !');
   if (L.exit) {
     // niveaux d'exfiltration : l'otage suit celui qui l'a libéré jusqu'à la zone d'extraction
@@ -2787,16 +2976,18 @@ function updateAI(a) {
 function faceAim(a, aim) { turnToward(a, Math.atan2(-(aim[0] - a.x), -(aim[1] - a.z)), 0, 6); }
 function updateEnemies() {
   for (const e of enemies) {
-    if (e.reinf && !e.active && alertTick !== null && tick >= alertTick + e.delay) {
+    if (e.reinf && !e.active && (e.wave ? hostage.freed && hostage.alive && tick >= hostage.freeTick + e.delay : alertTick !== null && tick >= alertTick + e.delay)) {
       e.active = true; e.g.visible = true; e.rushing = true; e.alertTick = tick;
-      if (!enemies.some((o) => o.reinf && o !== e && o.active)) sfx.reinf();
+      if (alertTick === null) alertTick = tick;
+      if (!enemies.some((o) => o.reinf && o !== e && o.active && o.alive)) sfx.reinf();
     }
     if (!e.active || !e.alive) continue;
     if (e.rushing) {
-      const dx = e.to[0] - e.x, dz = e.to[1] - e.z, d = Math.hypot(dx, dz);
-      if (d < 0.05) e.rushing = false;
-      else { const s = Math.min(d, 3.2 * DT); e.x += (dx / d) * s; e.z += (dz / d) * s; }
-      if (!e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) { e.door.locked = false; if (e.door.lockMesh) e.door.lockMesh.visible = false; openDoor(e.door); }
+      const tgt = e.route ? e.route[e.ri] : e.to;
+      const dx = tgt[0] - e.x, dz = tgt[1] - e.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { if (e.route && e.ri < e.route.length - 1) e.ri++; else e.rushing = false; }
+      else { const s = Math.min(d, 3.2 * DT); e.x += (dx / d) * s; e.z += (dz / d) * s; e.yaw = Math.atan2(-dx, -dz); }
+      if (e.door && !e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) { e.door.locked = false; if (e.door.lockMesh) e.door.lockMesh.visible = false; openDoor(e.door); }
       e.g.position.set(e.x, 0, e.z);
     } else if (e.pts && e.alertTick === null && !(e.susp > 0)) {
       e.ptime += DT;
@@ -2970,7 +3161,7 @@ function simStep() {
   if (!playing()) return;
   const pendingReinf = enemies.some((e) => e.reinf && !e.active) && alertTick !== null;
   if (!liveActor && state === 'running' || state === 'replay' && autoGo) {
-    const waitingReinf = alertTick !== null && enemies.some((e) => e.reinf && !e.active);
+    const waitingReinf = enemies.some((e) => e.reinf && !e.active && (e.wave ? hostage.freed && hostage.alive : alertTick !== null));
     const busy = actors.some((a) => a.alive && (a.k < a.pts.length || a.pause > 0 || a.target)) || grenades.length || charges.length || waitingReinf || hostage.moving;
     idleTicks = busy ? 0 : idleTicks + 1;
     if (idleTicks > 240) return endRun('fail', hostage.freed ? 'Le plan est terminé, mais l’otage n’a pas été ramené à la zone d’extraction.' : 'Le plan est terminé, mais personne n’a libéré l’otage.');
@@ -3382,7 +3573,7 @@ function updateWrist(dt, force = false) {
   if (!on) { toastMsg = ''; return; }
   const guard = enemies.find((e) => e.guard) || { alertTick: null };
   const danger = guard.alertTick !== null && hostage.alive && guard.alive && !hostage.freed;
-  const alertTxt = danger ? `OTAGE EN DANGER ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(0)} s` : alertTick !== null ? 'ALERTE' : 'discrétion';
+  const alertTxt = danger ? `OTAGE EN DANGER ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(0)} s` : enemies.some((e) => e.wave && e.active && e.alive) ? 'CONTRE-ATTAQUE' : alertTick !== null ? 'ALERTE' : 'discrétion';
   const esc = hostage.freed && L.exit && hostage.alive ? `extraction : ${Math.hypot(hostage.pos.x - L.exit.x, hostage.pos.z - L.exit.z).toFixed(0)} m` : '';
   const key = [liveActor.hp, guns.L.ammo, guns.R.ammo, guns.L.reloadT > 0, guns.R.reloadT > 0, flashes, silencer, alertTxt, esc, Math.floor(tick * DT), liveEnemies().length].join('|');
   if (key !== lastWrist) {
@@ -3413,10 +3604,11 @@ function hudLines() {
   const act_ = enemies.filter((e) => e.active);
   const alive = act_.filter((e) => e.alive).length;
   const reinfIn = enemies.some((e) => e.reinf && e.active && e.alive);
+  const waveIn = enemies.some((e) => e.wave && e.active && e.alive);
   const guard = enemies.find((e) => e.guard) || { alertTick: null };
   const alert = guard.alertTick !== null && hostage.alive && guard.alive
     ? `⚠ OTAGE EN DANGER : ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
-    : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
+    : waveIn ? '⚠ CONTRE-ATTAQUE' : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
   // indication contextuelle pour le joueur
   let hint = '';
   if (liveActor && state === 'running') {

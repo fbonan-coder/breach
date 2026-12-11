@@ -31,6 +31,10 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 
 Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière lui et dans ses pas. Il faut le ramener vivant jusqu'à la zone d'extraction verte. En chemin, les ennemis peuvent le prendre pour cible (après les agents), il peut sauter sur une mine, et si son guide tombe il suit l'agent le plus proche. 8 : l'appartement (seul, sortie par l'entrée, renforts dans le dos) ; 9 : sortie de secours au nord, verrouillée ; 10 : l'ambassade, trois agents.
 
+## Contre-attaque (niveaux 11 à 13)
+
+Niveaux d'exfiltration où de nouveaux ennemis surgissent quelques secondes après la libération de l'otage, par des portes de service et sur un trajet fixé, souvent entre vous et la sortie (alerte « CONTRE-ATTAQUE »). 11 : la galerie d'art (seul, 3 arrivants) ; 12 : l'hôtel (binôme, embuscade dans le couloir, 4 arrivants) ; 13 : l'usine (trois agents, 6 arrivants par les deux flancs puis par la porte de sortie).
+
 ## Interface en VR
 
 Pendant l'assaut, plus de panneau devant les yeux : une montre au poignet gauche (vie, munitions, flash, temps, alerte, distance de l'extraction) et une courte bulle en bas du champ de vision pour les messages importants (alerte, otage en danger, porte verrouillée, libération).
