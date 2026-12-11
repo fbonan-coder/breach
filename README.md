@@ -27,6 +27,14 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 - **Mines** : discrètes, au ras du sol, invisibles sur la maquette. Marcher dessus tue ; une balle les fait sauter de loin. Les agents du plan abattent celles qu'ils repèrent.
 - **Niveaux 6 et 7** : l'entrepôt (seul, couloir miné, porte verrouillée) et la résidence (binôme, deux portes verrouillées et une chambre forte, cinq mines).
 
+## Exfiltration (niveaux 8 à 10)
+
+Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière lui et dans ses pas. Il faut le ramener vivant jusqu'à la zone d'extraction verte. En chemin, les ennemis peuvent le prendre pour cible (après les agents), il peut sauter sur une mine, et si son guide tombe il suit l'agent le plus proche. 8 : l'appartement (seul, sortie par l'entrée, renforts dans le dos) ; 9 : sortie de secours au nord, verrouillée ; 10 : l'ambassade, trois agents.
+
+## Interface en VR
+
+Pendant l'assaut, plus de panneau devant les yeux : une montre au poignet gauche (vie, munitions, flash, temps, alerte, distance de l'extraction) et une courte bulle en bas du champ de vision pour les messages importants (alerte, otage en danger, porte verrouillée, libération).
+
 ## Mobilier destructible
 
 Tables, chaises, bureaux (avec écran), canapés, bibliothèques et plantes dans tous les niveaux. Chaque meuble bloque les balles, la vue et le passage, et casse après quelques balles (chaise 2, table 3, bureau / canapé / bibliothèque 4, plante 1) en éclats à ses couleurs ; un baril qui explose les emporte aussi.
