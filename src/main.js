@@ -271,7 +271,7 @@ const LEVELS = [
       { reinf: true },
     ],
     hostage: [5.9, -8.2],
-    mines: [[0.35, 2.6], [-0.4, 0.4], [-0.5, -2.5], [2.2, -6.2]],
+    mines: [[0.35, 2.6], [-2.6, -4.2], [-1.4, -5.6], [-4.4, -2.2]],
     props: [
       { type: 'caisse', x: -5.5, z: -2.2 }, { type: 'caisse', x: 1.8, z: -3.0 }, { type: 'caisse', x: -4.0, z: -6.0 },
       { type: 'baril', x: -5, z: -7.8 }, { type: 'baril', x: 2.2, z: -8.2 }, { type: 'caisse', x: 6.2, z: 8.2 },
@@ -331,7 +331,7 @@ const LEVELS = [
       { reinf: true }, { reinf: true },
     ],
     hostage: [0, -6.8],
-    mines: [[-7.2, -0.6], [-3.4, 1.0], [0.6, -2.9], [7.2, 2.6], [6.6, -0.8]],
+    mines: [[-7.4, 2.6], [-1.2, -1.2], [2.2, 2.0], [7.2, 2.6], [7.6, -2.0]],
     props: [
       { type: 'caisse', x: -4.2, z: -7.2 }, { type: 'baril', x: -8.2, z: 7.2 }, { type: 'caisse', x: -6.2, z: 2.5 },
       { type: 'baril', x: 4.2, z: 7.2 }, { type: 'caisse', x: 8.2, z: -2.8 }, { type: 'caisse', x: -1.2, z: 5.0 },
@@ -385,7 +385,7 @@ const LEVELS = [
       { reinf: true }, { reinf: true },
     ],
     hostage: [-4.6, -5.1],
-    mines: [[0.1, -3.4]],
+    mines: [[3.0, -1.6]],
     props: [{ type: 'caisse', x: 2.2, z: 0.3 }, { type: 'baril', x: 5.2, z: 5.2 }],
     furniture: [
       { type: 'canape', x: -5.45, z: 2.5, r: 1 }, { type: 'table', x: -4.2, z: 2.5, r: 1 }, { type: 'plante', x: -5.5, z: 5.5 },
@@ -443,7 +443,7 @@ const LEVELS = [
       { reinf: true }, { reinf: true },
     ],
     hostage: [5.8, -2.2],
-    mines: [[0.3, -1.6], [-3.6, -6.6]],
+    mines: [[-3, 5.8], [-2.6, -4.6]],
     props: [{ type: 'baril', x: 6.2, z: 2.4 }, { type: 'caisse', x: -6.1, z: 7.1 }, { type: 'caisse', x: 6, z: -7.1 }, { type: 'baril', x: -6.2, z: -4.2 }],
     furniture: [
       { type: 'canape', x: -4.5, z: 7.45, r: 2 }, { type: 'plante', x: 6.4, z: 7.4 }, { type: 'plante', x: -6.4, z: 3.6 },
@@ -507,7 +507,7 @@ const LEVELS = [
       { reinf: true }, { reinf: true }, { reinf: true },
     ],
     hostage: [0, -7.6],
-    mines: [[0, -1.0], [-5.6, 4.4], [5.6, 3.4], [5.4, -3.0]],
+    mines: [[0, 2.4], [-6.8, 1.0], [7.0, 1.2], [5.0, -6.0]],
     props: [{ type: 'baril', x: -3.4, z: 8.4 }, { type: 'baril', x: 8.4, z: -8.4 }, { type: 'caisse', x: -8.3, z: -1.3 }, { type: 'caisse', x: 8.3, z: -1.3 }],
     furniture: [
       { type: 'table', x: -6.2, z: -4.6 }, { type: 'chaise', x: -6.2, z: -3.95, r: 2 }, { type: 'chaise', x: -6.2, z: -5.25 }, { type: 'armoire', x: -8.65, z: -5.5, r: 1 },
@@ -626,7 +626,7 @@ const LEVELS = [
       { wave: true, after: 4.8, door: 1, from: [11, 0], route: [[9.6, 0], [7.6, -0.3]] },
     ],
     hostage: [0, -4.2],
-    mines: [[4.2, 0.2]],
+    mines: [[-3.0, 0.1]],
     props: [{ type: 'caisse', x: 2.2, z: 4.1 }, { type: 'baril', x: -2.3, z: 4.3 }],
     furniture: [
       { type: 'lit', x: -1.6, z: -3.9, r: 1 }, { type: 'canape', x: 2.45, z: -2.6, r: 3 },
@@ -689,7 +689,7 @@ const LEVELS = [
       { wave: true, after: 7.6, door: 0, from: [0, 11], route: [[0, 9.6], [0.9, 7.9]] },
     ],
     hostage: [0, -7.6],
-    mines: [[0, -2.0], [-7.6, -0.4], [7.6, -0.4]],
+    mines: [[0, 1.6], [-7.6, -0.4], [7.6, -0.4]],
     props: [{ type: 'baril', x: -3.6, z: 8.2 }, { type: 'baril', x: 3.6, z: 8.2 }, { type: 'baril', x: 8.3, z: -8.3 }, { type: 'caisse', x: -8.2, z: -8.2 }, { type: 'caisse', x: -1.2, z: 4.0 }],
     furniture: [
       { type: 'bureau', x: -1.4, z: -8.3 }, { type: 'chaise', x: -1.4, z: -7.65, r: 2 }, { type: 'armoire', x: 2.65, z: -5.2, r: 3 },
@@ -1018,7 +1018,7 @@ function setSolid(mesh, solid, solidColor) {
 }
 function applyLook() {
   for (const w of wallMeshes) setSolid(w, !xray, 0x031520);
-  for (const d of doors) setSolid(d.mesh, !xray && !d.open, 0x2a1406);
+  for (const d of doors) setSolid(d.mesh, !xray, 0x2a1406);   // ouverte ou fermée, une porte reste opaque pendant l'assaut
 }
 function setXray(on) { if (xray !== on) { xray = on; applyLook(); } }
 
@@ -3118,7 +3118,7 @@ function wander(e) {
   e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
   e.walking = true;
 }
-function openDoor(d) { d.open = true; dim(d.mesh, 0.3); applyLook(); sfx.door(new V3(d.x, 1, d.z)); }
+function openDoor(d) { d.open = true; applyLook(); sfx.door(new V3(d.x, 1, d.z)); }
 const playing = () => state === 'running' || state === 'replay';
 function simStep() {
   tick++;
