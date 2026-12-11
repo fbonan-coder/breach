@@ -383,6 +383,9 @@ const LEVELS = [
       { x: -4.8, z: 0, face: [-1, 3.5] },
       { x: 4, z: 3.3, face: [1, 4] },
       { reinf: true }, { reinf: true },
+      // appelés par l'alarme : ils remontent l'entrée, face à vous
+      { wave: true, after: 4.5, door: 0, from: [0, 8.6], route: [[0, 6.6], [-0.3, 4.8]] },
+      { wave: true, after: 5.2, door: 0, from: [0, 8.6], route: [[0, 6.6], [0.35, 2.4]] },
     ],
     hostage: [-4.6, -5.1],
     mines: [[3.0, -1.6]],
@@ -441,6 +444,9 @@ const LEVELS = [
       { x: 3, z: -6, face: [0, -3] },
       { x: -5.6, z: -7, face: [-4, -8] },
       { reinf: true }, { reinf: true },
+      // appelés par l'alarme : ils entrent par le sud et remontent le couloir dans votre dos
+      { wave: true, after: 3.0, door: 0, from: [0, 10], route: [[0, 8.4], [0, 4.6], [0.2, 1.6]] },
+      { wave: true, after: 3.6, door: 0, from: [0, 10], route: [[0, 8.4], [-0.4, 3.4]] },
     ],
     hostage: [5.8, -2.2],
     mines: [[-3, 5.8], [-2.6, -4.6]],
@@ -505,6 +511,9 @@ const LEVELS = [
       { x: -2.8, z: 7.6, face: [0, 9] },
       { x: 2.8, z: 7.6, face: [0, 9] },
       { reinf: true }, { reinf: true }, { reinf: true },
+      // appelés par l'alarme : un par chaque aile
+      { wave: true, after: 3.0, door: 1, from: [-11, 6], route: [[-8.4, 6], [-6.4, 5.2]] },
+      { wave: true, after: 3.5, door: 2, from: [11, 6], route: [[8.4, 6], [6.4, 5.2]] },
     ],
     hostage: [0, -7.6],
     mines: [[0, 2.4], [-6.8, 1.0], [7.0, 1.2], [5.0, -6.0]],
@@ -746,20 +755,27 @@ const PFX = createParticles(scene, renderer);
 const QS = new URLSearchParams(location.search);
 const CHAR_STYLE = QS.get('style') === 'toon' ? 'toon' : 'soft';
 const ENEMY_FACE = QS.get('face') || 'visage';     // 'cagoule' : variante avec cagoule
+const LIGHTS = { hemi: null, key: null, others: [] };
 if (CHAR_STYLE === 'toon') {
-  scene.add(new THREE.HemisphereLight(0xe6eeff, 0x50586a, 2.6));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(4, 10, 6);
-  scene.add(sun);
+  LIGHTS.hemi = new THREE.HemisphereLight(0xe6eeff, 0x50586a, 2.6);
+  const amb = new THREE.AmbientLight(0xffffff, 0.6);
+  LIGHTS.key = new THREE.DirectionalLight(0xffffff, 2.2);
+  LIGHTS.key.position.set(4, 10, 6);
+  LIGHTS.others.push(amb);
+  scene.add(LIGHTS.hemi, amb, LIGHTS.key);
 } else {
   // ciel gris clair, sol plus chaud et sombre, une lumière principale douce et un léger contre-jour
-  scene.add(new THREE.HemisphereLight(0xeef2f8, 0x7a7068, 2.9));
-  const key = new THREE.DirectionalLight(0xfff4ea, 1.5);
-  key.position.set(-3, 8, 6);
+  LIGHTS.hemi = new THREE.HemisphereLight(0xeef2f8, 0x7a7068, 2.9);
+  LIGHTS.key = new THREE.DirectionalLight(0xfff4ea, 1.5);
+  LIGHTS.key.position.set(-3, 8, 6);
   const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9);
   rim.position.set(4, 5, -7);
-  scene.add(key, rim);
+  LIGHTS.others.push(rim);
+  scene.add(LIGHTS.hemi, LIGHTS.key, rim);
+}
+// état normal des lumières, pour revenir après une alarme
+for (const l of [LIGHTS.hemi, LIGHTS.key, ...LIGHTS.others]) {
+  l.userData.base = { i: l.intensity, c: l.color.getHex(), g: l.groundColor ? l.groundColor.getHex() : null, p: l.position.clone() };
 }
 
 // ---- style hologramme : remplissage très transparent + arêtes lumineuses
@@ -790,7 +806,7 @@ scene.add(farGrid);
 // Tout ce qui dépend du niveau (sol, murs, portes, ennemis) vit dans levelGroup et est reconstruit à chaque niveau.
 const levelGroup = new THREE.Group();
 scene.add(levelGroup);
-let wallMeshes = [], wallBoxes = [], doors = [], enemies = [], props = [], scan = null;
+let wallMeshes = [], wallBoxes = [], doors = [], enemies = [], props = [], scan = null, floorRefs = null;
 // ---- mobilier destructible : chaque meuble = une boîte de collision invisible (balles, vue, déplacements)
 // qui porte le modèle low poly ; il casse après quelques balles
 const FURN_MAT = {};
@@ -879,6 +895,7 @@ function buildLevelGeometry() {
   scan.rotation.x = -Math.PI / 2; scan.position.set(cx, 0, cz);
   scan.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.4, D + 0.4)), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.5 })));
   levelGroup.add(inner, grid, scan);
+  floorRefs = { inner, grid };
   wallMeshes = []; wallBoxes = [];
   for (const [wx, wz, sx, sz, h] of L.walls) {
     const m = holo(new THREE.BoxGeometry(sx, h, sz), h < 2 ? 0x7dd3fc : CYAN, h < 2 ? 0.1 : 0.06);
@@ -940,6 +957,33 @@ function buildLevelGeometry() {
     g.position.set(L.exit.x, 0, L.exit.z);
     levelGroup.add(g);
     exitZone = { g, ring, col };
+  }
+  // gyrophares (niveaux d'exfiltration) : un par pièce, en haut d'un mur, éteints tant que l'alarme ne sonne pas
+  alarm.beacons = [];
+  if (L.exit) {
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const baseMat = new THREE.MeshBasicMaterial({ color: 0x1a1d22 });
+    for (const r of L.rooms) {
+      const g = new THREE.Group();
+      g.position.set((r.x0 + r.x1) / 2, 2.72, r.z0 + 0.22);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 10), baseMat);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone());
+      dome.position.y = 0.03;
+      const spin = new THREE.Group();
+      spin.position.y = 0.06;
+      for (const sd of [1, -1]) {
+        // deux faisceaux opposés, longs et évasés, qui balaient la pièce
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6, 16, 1, true), beamMat);
+        beam.geometry.translate(0, -3, 0);
+        beam.rotation.z = sd * (Math.PI / 2 + 0.12);
+        spin.add(beam);
+      }
+      g.add(base, dome, spin);
+      g.visible = false;
+      levelGroup.add(g);
+      alarm.beacons.push({ g, spin, dome, phase: alarm.beacons.length * 0.9 });
+    }
   }
   // mines : un disque sombre au ras du sol, un voyant rouge qui clignote à peine
   mines = (L.mines || []).map(([x, z], i) => {
@@ -1839,6 +1883,7 @@ function updateLevelVisuals(dt) {
 }
 function updateFx(dt) {
   updateLevelVisuals(dt);
+  updateAlarm(dt);
   if (state === 'running' || state === 'replay') PFX.ambient(dt);
   PFX.update(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
@@ -2170,6 +2215,7 @@ function panelRayHit(origin, dir) {
 function loadLevel(n) {
   levelIdx = Math.max(0, Math.min(LEVELS.length - 1, n));
   L = LEVELS[levelIdx];
+  alarmStop();
   PFX.setBounds(L.bounds);
   for (const e of enemies) if (e.ch) e.ch.disposed = true;
   disposeGroup(levelGroup);
@@ -2257,6 +2303,7 @@ function resetWorld(seed) {
   hostage.px = hostage.pos.x; hostage.pz = hostage.pos.z; hostage.yaw = Math.PI * 0.8;
   hostage.head.set(hostage.pos.x, 1.6, hostage.pos.z);
   hostage.leader = null; hostage.trail = []; hostage.moving = false; hostage.safe = false;
+  alarmStop();
   for (const g of grenades) scene.remove(g.mesh);
   grenades.length = 0;
   clearBullets();
@@ -2325,6 +2372,7 @@ function placePlanView() {
   }
 }
 function enterPlan() {
+  alarmStop();
   resetWorld(1);
   actors = []; liveActor = null;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -2506,6 +2554,70 @@ function checkMines() {
     if (actors.some((a) => a.alive && Math.hypot(a.head.x - m.x, a.head.z - m.z) < MINE_TRIGGER)) detonateMine(m);
   }
 }
+// ---- alarme (niveaux d'exfiltration) : à la libération, les lumières s'éteignent, les gyrophares tournent,
+// la sirène hurle… et c'est elle qui appelle la contre-attaque
+const alarm = { on: false, t: 0, beacons: [], siren: null };
+function alarmStart() {
+  if (alarm.on) return;
+  alarm.on = true; alarm.t = 0;
+  for (const b of alarm.beacons) b.g.visible = true;
+  if (actx && master && !alarm.siren) {
+    const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 880;
+    const lfo = actx.createOscillator(); lfo.type = 'triangle'; lfo.frequency.value = 0.85;
+    const lg = actx.createGain(); lg.gain.value = 280;
+    lfo.connect(lg).connect(o.frequency);
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200;
+    const g = actx.createGain(); g.gain.setValueAtTime(0, actx.currentTime); g.gain.linearRampToValueAtTime(0.06, actx.currentTime + 0.4);
+    o.connect(f).connect(g).connect(master);
+    o.start(); lfo.start();
+    alarm.siren = { o, lfo, g };
+  }
+}
+function alarmStop() {
+  alarm.on = false;
+  for (const b of alarm.beacons) b.g.visible = false;
+  if (alarm.siren) {
+    const { o, lfo, g } = alarm.siren;
+    g.gain.setTargetAtTime(0, actx.currentTime, 0.15);
+    o.stop(actx.currentTime + 0.8); lfo.stop(actx.currentTime + 0.8);
+    alarm.siren = null;
+  }
+  for (const l of [LIGHTS.hemi, LIGHTS.key, ...LIGHTS.others]) {
+    const b = l.userData.base;
+    l.intensity = b.i; l.color.setHex(b.c); if (l.groundColor) l.groundColor.setHex(b.g); l.position.copy(b.p);
+  }
+  scene.background.setHex(0x02040a); scene.fog.color.setHex(0x02040a);
+  if (floorRefs) { floorRefs.grid.material.color.setHex(CYAN); floorRefs.grid.material.opacity = 0.18; floorRefs.inner.material.color.setHex(0x06263a); }
+}
+function updateAlarm(dt) {
+  if (!alarm.on) return;
+  alarm.t += dt;
+  const t = alarm.t;
+  if (alarm.siren && state !== 'running' && state !== 'replay') {        // fin de mission : la sirène s'arrête, les gyrophares continuent
+    alarm.siren.g.gain.setTargetAtTime(0, actx.currentTime, 0.3); alarm.siren = null;
+  }
+  const flash = Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 3);   // éclats rouges, 1,4 par seconde
+  const off = Math.max(0, 1 - t * 2.5);                                    // les lumières s'éteignent en 0,4 s
+  const h = LIGHTS.hemi, hb = h.userData.base;
+  h.color.setHex(0xff3020); h.groundColor.setHex(0x1a0404);
+  h.intensity = hb.i * off + (0.18 + 1.1 * flash) * (1 - off);
+  const k = LIGHTS.key, kb = k.userData.base;
+  k.color.setHex(0xff2a18);
+  k.intensity = kb.i * off + 1.6 * flash * (1 - off);
+  k.position.set(Math.cos(t * 4.4) * 7, 4, Math.sin(t * 4.4) * 7);       // la lumière tourne : les ombres balaient la pièce
+  for (const l of LIGHTS.others) l.intensity = l.userData.base.i * off;
+  scene.background.setRGB(0.06 * flash + 0.008, 0.004, 0.01);
+  scene.fog.color.copy(scene.background);
+  if (floorRefs) {
+    floorRefs.grid.material.color.setRGB(0.4 + 0.6 * flash, 0.05, 0.04);
+    floorRefs.grid.material.opacity = 0.1 + 0.2 * flash;
+    floorRefs.inner.material.color.setRGB(0.05 + 0.08 * flash, 0.01, 0.01);
+  }
+  for (const b of alarm.beacons) {
+    b.spin.rotation.y = t * 6.5 + b.phase;
+    b.dome.material.color.setRGB(0.6 + 0.4 * flash, 0.08, 0.05);
+  }
+}
 // ---- exfiltration : l'otage marche dans les pas de son guide (fil d'Ariane), à 1 m derrière lui
 const HOSTAGE_SPEED = 2.5, FOLLOW_GAP = 1.1;
 function updateHostageEscort() {
@@ -2560,6 +2672,8 @@ function freeHostage(by) {
     // niveaux d'exfiltration : l'otage suit celui qui l'a libéré jusqu'à la zone d'extraction
     hostage.leader = by; hostage.trail = [];
     sfx.clip();
+    alarmStart();
+    for (const e of liveEnemies()) alertEnemy(e);     // l'alarme met tout le bâtiment en alerte
     return;
   }
   endRun('win', `${AGENTS[by.i].name} a libéré l’otage en ${(tick * DT).toFixed(1)} s.`);
@@ -3573,7 +3687,7 @@ function updateWrist(dt, force = false) {
   if (!on) { toastMsg = ''; return; }
   const guard = enemies.find((e) => e.guard) || { alertTick: null };
   const danger = guard.alertTick !== null && hostage.alive && guard.alive && !hostage.freed;
-  const alertTxt = danger ? `OTAGE EN DANGER ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(0)} s` : enemies.some((e) => e.wave && e.active && e.alive) ? 'CONTRE-ATTAQUE' : alertTick !== null ? 'ALERTE' : 'discrétion';
+  const alertTxt = danger ? `OTAGE EN DANGER ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(0)} s` : enemies.some((e) => e.wave && e.active && e.alive) ? 'CONTRE-ATTAQUE' : alarm.on ? 'ALARME' : alertTick !== null ? 'ALERTE' : 'discrétion';
   const esc = hostage.freed && L.exit && hostage.alive ? `extraction : ${Math.hypot(hostage.pos.x - L.exit.x, hostage.pos.z - L.exit.z).toFixed(0)} m` : '';
   const key = [liveActor.hp, guns.L.ammo, guns.R.ammo, guns.L.reloadT > 0, guns.R.reloadT > 0, flashes, silencer, alertTxt, esc, Math.floor(tick * DT), liveEnemies().length].join('|');
   if (key !== lastWrist) {
@@ -3606,9 +3720,9 @@ function hudLines() {
   const reinfIn = enemies.some((e) => e.reinf && e.active && e.alive);
   const waveIn = enemies.some((e) => e.wave && e.active && e.alive);
   const guard = enemies.find((e) => e.guard) || { alertTick: null };
-  const alert = guard.alertTick !== null && hostage.alive && guard.alive
+  const alert = guard.alertTick !== null && hostage.alive && guard.alive && !hostage.freed
     ? `⚠ OTAGE EN DANGER : ${Math.max(0, L.exec - (tick - guard.alertTick) * DT).toFixed(1)} s${guard.stun > 0 ? ' (garde aveuglé)' : ''}`
-    : waveIn ? '⚠ CONTRE-ATTAQUE' : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
+    : waveIn ? '⚠ CONTRE-ATTAQUE' : alarm.on && playing() ? '⚠ ALARME — des renforts arrivent' : reinfIn ? '⚠ RENFORTS EN APPROCHE' : alertTick !== null ? '⚠ ALERTE' : 'Discrétion';
   // indication contextuelle pour le joueur
   let hint = '';
   if (liveActor && state === 'running') {
