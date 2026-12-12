@@ -108,10 +108,10 @@ Nouveautés : un revêtement de sol par pièce (parquet, carrelage, damier, moqu
 
 ## Caissettes, argent et boutique
 
-Chaque niveau cache des caissettes dorées (de 1 à 8, le long des murs, toujours aux mêmes endroits pour un niveau donné). Une balle suffit à les casser :
-- si un garde compte avant d’exécuter un otage : +6 s sur son compte à rebours ;
-- sinon, si l’agent qui l’a cassée est blessé : +1 vie ;
-- sinon : de 10 à 30 €.
+Chaque niveau cache des caissettes dorées (de 1 à 8, le long des murs, toujours aux mêmes endroits pour un niveau donné). Il faut deux balles pour les casser (la première la fend). Chacune contient une seule chose, qui tombe par terre et qu’il faut aller ramasser en passant dessus :
+- de l’argent (pièce dorée, 10 à 30 €) ;
+- une vie (cœur rose ; elle reste par terre tant que personne n’est blessé) ;
+- du temps (anneau bleu : +6 s sur le compte à rebours des gardes, tout de suite ou pour plus tard).
 
 L’argent des caissettes et la prime de mission (40 € + 10 € par numéro de niveau, si l’otage est ramené) s’ajoutent à votre solde quand vous jouez un agent. Le solde et vos achats sont gardés dans le navigateur.
 
@@ -123,3 +123,13 @@ La boutique (bouton à côté de « Observer seulement ») vend :
 ## Partout : ramener l’otage
 
 Dans tous les niveaux, l’otage libéré doit être ramené à la zone d’extraction (sans zone prévue, c’est là où le premier agent est entré). L’alarme se déclenche à la libération.
+
+## Niveaux 25 et 26 : les étages
+
+Les étages sont des plateformes à 2,80 m, reliées au rez-de-chaussée par des escaliers. On monte en marchant, les agents et les ennemis aussi ; la dalle arrête les balles et les regards, et depuis une mezzanine ou une galerie on voit (et on tire) par-dessus le garde-corps.
+- 25 · Le loft (seul) : entrée avec escalier, atelier, cuisine ; à l’étage, une mezzanine ouverte et un bureau qui domine la cuisine par une fenêtre intérieure.
+- 26 · L’hôtel (deux agents) : restaurant, cuisine, réception ; à l’étage, une suite en galerie au-dessus de la réception et une chambre, avec un escalier de secours extérieur.
+
+Limite : un étage ne peut pas se trouver exactement au-dessus d’une autre pièce (le jeu reste un plan vu de dessus).
+
+Le niveau 24 (yacht) est maintenant amarré : un quai d’un côté, un ponton à l’arrière, l’eau seulement côté bâbord.

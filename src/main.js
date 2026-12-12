@@ -91,8 +91,24 @@ const AGENTS = [
 const WALL_H = 2.7, WT = 0.2;
 const seg = (x1, z1, x2, z2) => [(x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + WT, Math.abs(z2 - z1) + WT, WALL_H];
 const PI = Math.PI;
+// ---- étages : plateformes surélevées (h) et escaliers (rampe de h0 à h1 le long d'un axe)
+// Y(x, z) : hauteur du sol à cet endroit (0 partout sans étage)
+function Y(x, z) {
+  if (!L || (!L.heights && !L.stairs)) return 0;
+  for (const s of L.stairs || []) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) {
+    const t = s.axis === 'x' ? (x - s.x0) / (s.x1 - s.x0) : (z - s.z0) / (s.z1 - s.z0);
+    return s.h0 + (s.h1 - s.h0) * Math.max(0, Math.min(1, t));
+  }
+  let h = 0;
+  for (const p of L.heights || []) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) h = Math.max(h, p.h);
+  return h;
+}
+// mur posé sur un étage : comme seg(), mais part de la hauteur y0
+const segH = (x1, z1, x2, z2, y0) => [...seg(x1, z1, x2, z2).slice(0, 4), WALL_H, y0];
+// bord d'étage : la dalle vue d'en bas, plus un garde-corps d'1 m ; épais, donc indestructible
+const edge = (x1, z1, x2, z2, h) => [(x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + 0.45, Math.abs(z2 - z1) + 0.45, h + 1.0];
 // fenêtre : allège (0 → 0,95 m), vitre, linteau (2,05 m → plafond) ; on voit et on tire au travers, on ne passe pas
-const win = (x1, z1, x2, z2) => ({ win: true, x1, z1, x2, z2 });
+const win = (x1, z1, x2, z2, y0 = 0) => ({ win: true, x1, z1, x2, z2, y0 });
 const wp = (x, z, aim = null, hold = false, flash = false) => ({ x, z, aim, hold, flash });
 const LEVELS = [
   { // 1 — seul, une pièce
@@ -1543,7 +1559,7 @@ const LEVELS = [
     ],
   },
   { // 24 — le yacht (trio, exfiltration par la plateforme arrière)
-    name: 'Niveau 24 · Le yacht', short: 'Trois agents : abordage, salon, cabines, passerelle ; fuir par l’arrière',
+    name: 'Niveau 24 · Le yacht', short: 'Trois agents : yacht à quai, salon, cabines, passerelle ; fuir par le ponton',
     agents: 3, react: 0.85, surprise: 1.3, exec: 12,
     bounds: [-14, 13, -5, 5],
     exit: { x: -15.8, z: 0, r: 1.3 },
@@ -1555,7 +1571,11 @@ const LEVELS = [
       { x0: 4, x1: 9, z0: 0, z1: 4, name: 'la cabine du capitaine', floor: 'rouge' },
       { x0: 9, x1: 13, z0: -3, z1: 3, name: 'la passerelle', floor: 'tole' },
     ],
-    floors: [{ x0: -20, x1: 18, z0: -10, z1: 10, floor: 'eau', y: -0.004 }],
+    floors: [                                                                     // le quai, le ponton arrière, et juste un bras d'eau côté bâbord
+      { x0: -18, x1: 15, z0: 5.2, z1: 9, floor: 'beton', y: -0.004 },
+      { x0: -18, x1: -14.2, z0: -1.6, z1: 5.2, floor: 'teck', y: -0.004 },
+      { x0: -18, x1: 15, z0: -7.5, z1: -5.2, floor: 'eau', y: -0.004 },
+    ],
     walls: [
       [-12.75, 5, 2.7, 0.2, 1.1], [-9.25, 5, 2.7, 0.2, 1.1], [-11, -5, 6.2, 0.2, 1.1],          // bastingage
       [-14, -2.75, 0.2, 4.7, 1.1], [-14, 2.75, 0.2, 4.7, 1.1], [-8, 4.5, 0.2, 1.2, 1.1], [-8, -4.5, 0.2, 1.2, 1.1],
@@ -1616,6 +1636,146 @@ const LEVELS = [
       [wp(-11, 6, [-11, 3], true), wp(-11, 4, [-12.5, 1.5]), wp(-9.2, 0.3, [-8, 0]), wp(-7.2, 0, [-6, 1.2]), wp(-6.6, -1.6, [-7.3, -3.3])],
       [wp(-15, 0, [-12, 0], true), wp(-12.4, 0, [-9.5, -3]), wp(-9.4, 0, [-8, 0]), wp(-7, 0, [-1, 0]), wp(-1, 0, [3, -2.8]), wp(-0.2, -1.4, [3, -2.8]), wp(3.2, -1.6, [4, -2]), wp(5.0, -2.0, [7.5, -1.2])],
       [wp(11, 4, [11, 1], true), wp(11, 2.2, [10.5, -1.5]), wp(10.2, 1.5, [9, 1.5]), wp(9.6, 1.5, [7, 1.5]), wp(8.2, 1.6, [5, 0.8])],
+    ],
+  },
+  { // 25 — le loft (seul, un étage)
+    name: 'Niveau 25 · Le loft', short: 'Seul : un escalier, une mezzanine et un bureau à l’étage',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 13,
+    bounds: [-8, 8, -6, 6],
+    heights: [{ x0: 2, x1: 8, z0: -6, z1: 6, h: 2.8 }],
+    stairs: [{ x0: -2, x1: 2, z0: -5.9, z1: -4.62, axis: 'x', h0: 0, h1: 2.8 }],
+    rooms: [
+      { x0: -8, x1: 2, z0: -6, z1: -2, name: 'l’entrée', floor: 'tomettes' },
+      { x0: -8, x1: -2, z0: -2, z1: 6, name: 'l’atelier', floor: 'beton' },
+      { x0: -2, x1: 2, z0: -2, z1: 6, name: 'la cuisine', floor: 'carrelage' },
+      { x0: 2, x1: 8, z0: -6, z1: 0, name: 'la mezzanine', floor: 'parquet', y: 2.8 },
+      { x0: 2, x1: 8, z0: 0, z1: 6, name: 'le bureau de l’étage', floor: 'moquette', y: 2.8 },
+    ],
+    walls: [
+      seg(-8, -6, 2, -6),
+      seg(-8, 6, -6, 6), win(-6, 6, -3, 6), seg(-3, 6, -1.5, 6), seg(-0.5, 6, 2, 6),
+      seg(-8, -6, -8, -4.5), seg(-8, -3.5, -8, 0), win(-8, 0, -8, 3), seg(-8, 3, -8, 6),
+      seg(-8, -2, -6, -2), seg(-5, -2, -0.5, -2), seg(0.5, -2, 2, -2),
+      seg(-2, -2, -2, 2), seg(-2, 3.5, -2, 6),
+      [0, -4.4, 4.0, 0.45, 3.8],                                                  // mur de l'escalier
+      edge(2, -4.4, 2, 6, 2.8),                                                   // bord de l'étage, garde-corps
+      segH(2, -6, 4, -6, 2.8), win(4, -6, 6, -6, 2.8), segH(6, -6, 8, -6, 2.8),
+      segH(8, -6, 8, -3, 2.8), win(8, -3, 8, -1, 2.8), segH(8, -1, 8, 2, 2.8), win(8, 2, 8, 4, 2.8), segH(8, 4, 8, 6, 2.8),
+      segH(2, 6, 8, 6, 2.8),
+      segH(2, 0, 2, 1, 2.8), win(2, 1, 2, 3, 2.8), segH(2, 3, 2, 6, 2.8),            // le bureau domine la cuisine par une fenêtre
+      segH(2, 0, 4.5, 0, 2.8), segH(5.5, 0, 8, 0, 2.8),
+    ],
+    doors: [
+      { x: -8, z: -4, along: 'z', swing: PI / 2, out: [-1, 0], name: 'd’entrée' },
+      { x: -1, z: 6, along: 'x', swing: PI / 2, out: [0, 1], name: 'du jardin' },
+      { x: -5.5, z: -2, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de l’atelier', noReinf: true },
+      { x: 0, z: -2, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la cuisine', locked: true, noReinf: true },
+      { x: 5, z: 0, along: 'x', swing: -PI / 2, out: [0, -1], name: 'du bureau', noReinf: true },
+    ],
+    enemies: [
+      { x: 6.4, z: 4.6, face: [7.2, 5.2], guard: true },
+      { x: -6.0, z: -4.6, face: [-8, -4] },
+      { x: -6.5, z: 2.0, face: [-5.5, -2] },
+      { x: -3.0, z: 4.6, face: [-1, 6] },
+      { x: 0.8, z: 1.2, face: [0, -2] },
+      { x: 6.5, z: -2.5, face: [2.4, -5.3] },
+      { x: 3.5, z: 4.5, face: [5, 0] },
+      { reinf: true },
+      { wave: true, after: 3.0, door: 1, from: [-1, 8], route: [[-1, 6.6], [-0.6, 4.6]] },
+      { wave: true, after: 6.0, door: 0, from: [-10, -4], route: [[-8.6, -4], [-6.4, -3.4]] },
+    ],
+    hostage: [7.2, 5.2],
+    spots: [[7.2, 5.2, 6.4, 4.6], [7.2, -5.2, 6.4, -4.6], [-7.2, 5.2, -6.4, 4.6], [1.2, 5.2, 0.4, 4.6]],
+    mines: [],
+    props: [],
+    furniture: [
+      { type: 'plante', x: -7.5, z: -2.5 },
+      { type: 'etabli', x: -7.5, z: -0.8, r: 1 }, { type: 'tableau', x: -5.0, z: 5.6, r: 2 }, { type: 'table', x: -4.5, z: 1.0 },
+      { type: 'frigo', x: 1.4, z: -0.6, r: 3 }, { type: 'cuisiniere', x: -1.4, z: -1.5 },
+      { type: 'lit', x: 5.0, z: -4.5 }, { type: 'fauteuil', x: 3.0, z: -1.0 },
+      { type: 'bureau', x: 5.0, z: 5.4, r: 2 }, { type: 'chaise', x: 5.0, z: 4.75 }, { type: 'armoire', x: 7.6, z: 2.6, r: 3 },
+    ],
+    spawns: [[-9.6, -4, -PI / 2]],
+    plans: [[
+      wp(-9, -4, [-7, -4], true), wp(-7, -4, [-6, -4.6]), wp(-2.6, -5.25, [2, -5.25]), wp(2.6, -5.25, [6.5, -2.5]),
+      wp(4.6, -1.0, [5, 0]), wp(5, 1.0, [3.5, 4.5]), wp(6, 3.6, [7.2, 5.2]),
+    ]],
+  },
+  { // 26 — l'hôtel (binôme, un étage et un escalier de secours)
+    name: 'Niveau 26 · L’hôtel', short: 'Deux agents : réception, galerie à l’étage, escalier de secours',
+    agents: 2, react: 0.88, surprise: 1.3, exec: 12,
+    bounds: [-10, 10, -7, 7],
+    exit: { x: -2, z: 8.8, r: 1.3 },
+    heights: [{ x0: 4, x1: 10, z0: -7, z1: 7, h: 2.8 }, { x0: 8.4, x1: 10.2, z0: -8.3, z1: -7, h: 2.8 }],
+    stairs: [
+      { x0: 0, x1: 4, z0: 5.62, z1: 6.9, axis: 'x', h0: 0, h1: 2.8 },
+      { x0: 4.6, x1: 8.4, z0: -8.28, z1: -7.22, axis: 'x', h0: 0, h1: 2.8 },
+    ],
+    rooms: [
+      { x0: -10, x1: -4, z0: -7, z1: 7, name: 'le restaurant', floor: 'parquet' },
+      { x0: -4, x1: 4, z0: -7, z1: -1, name: 'la cuisine', floor: 'carrelage' },
+      { x0: -4, x1: 4, z0: -1, z1: 7, name: 'la réception', floor: 'marbre' },
+      { x0: 4, x1: 10, z0: -7, z1: 0, name: 'la chambre 12', floor: 'moquette', y: 2.8 },
+      { x0: 4, x1: 10, z0: 0, z1: 7, name: 'la suite', floor: 'rouge', y: 2.8 },
+    ],
+    walls: [
+      seg(-10, -7, -0.5, -7), seg(0.5, -7, 4, -7),
+      seg(-10, 7, -2.5, 7), seg(-1.5, 7, 4, 7),
+      seg(-10, -7, -10, -5), win(-10, -5, -10, -2), seg(-10, -2, -10, -0.5), seg(-10, 0.5, -10, 2), win(-10, 2, -10, 5), seg(-10, 5, -10, 7),
+      seg(-4, -7, -4, -4.5), seg(-4, -3.5, -4, 2.5), seg(-4, 3.5, -4, 7),
+      seg(-4, -1, -2, -1), seg(-1, -1, 4, -1),
+      [2, 5.4, 4.0, 0.45, 3.8],                                                   // mur de l'escalier de la réception
+      edge(4, -7, 4, 5.4, 2.8),                                                   // galerie : garde-corps au-dessus de la réception
+      segH(4, -7, 4, -5, 2.8), win(4, -5, 4, -3, 2.8), segH(4, -3, 4, 0, 2.8),        // la chambre domine la cuisine
+      edge(4, -7, 8.3, -7, 2.8), segH(4, -7, 8.3, -7, 2.8), segH(9.3, -7, 10, -7, 2.8),
+      segH(10, -7, 10, -4.5, 2.8), win(10, -4.5, 10, -2, 2.8), segH(10, -2, 10, 2, 2.8), win(10, 2, 10, 4.5, 2.8), segH(10, 4.5, 10, 7, 2.8),
+      segH(4, 7, 6, 7, 2.8), win(6, 7, 8, 7, 2.8), segH(8, 7, 10, 7, 2.8),
+      segH(4, 0, 6.5, 0, 2.8), segH(7.5, 0, 10, 0, 2.8),
+      edge(4.6, -8.5, 10.2, -8.5, 2.8), edge(10.2, -8.5, 10.2, -7, 2.8),             // escalier de secours : garde-corps
+    ],
+    doors: [
+      { x: -2, z: 7, along: 'x', swing: PI / 2, out: [0, 1], name: 'principale' },
+      { x: 8.8, z: -7, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de l’escalier de secours' },
+      { x: -10, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'du restaurant' },
+      { x: 0, z: -7, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de service' },
+      { x: -4, z: -4, along: 'z', swing: -PI / 2, out: [1, 0], name: 'restaurant-cuisine', noReinf: true },
+      { x: -4, z: 3, along: 'z', swing: -PI / 2, out: [1, 0], name: 'restaurant-réception', noReinf: true },
+      { x: -1.5, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'cuisine-réception', noReinf: true },
+      { x: 7, z: 0, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la chambre 12', locked: true, noReinf: true },
+    ],
+    enemies: [
+      { x: 5.8, z: -5.6, face: [5.0, -6.2], guard: true },
+      { x: -7.0, z: -3.0, face: [-10, 0] },
+      { x: -5.0, z: 5.5, face: [-4, 3] },
+      { x: 2.8, z: -3.2, face: [0, -7] },
+      { x: -2.5, z: -3.0, face: [-1.5, -1] },
+      { x: 2.6, z: 2.6, face: [-2, 7] },
+      { x: -2.6, z: 4.6, face: [-2, 7] },
+      { x: 6.0, z: -3.5, face: [8.8, -7] },
+      { x: 6.0, z: 3.0, face: [4, 3] },
+      { x: 8.4, z: 2.4, face: [7, 0] },
+      { path: [[-6.5, -5.8], [-6.5, 5.8]], speed: 0.9 },
+      { reinf: true }, { reinf: true },
+      { wave: true, after: 2.5, door: 1, from: [3, -7.8], route: [[5, -7.75], [8.8, -7.75], [8.8, -6.0]] },
+      { wave: true, after: 3.5, door: 0, from: [-2, 9], route: [[-2, 7.6], [-2, 5]] },
+      { wave: true, after: 6.5, door: 2, from: [-12, 0], route: [[-10.6, 0], [-8, 0.5]] },
+    ],
+    hostage: [5.0, -6.2],
+    spots: [[5.0, -6.2, 5.8, -5.6], [9.2, 6.2, 8.4, 5.6], [-9.2, -6.2, -8.4, -5.6], [3.2, -6.2, 2.4, -5.6]],
+    mines: [],
+    props: [{ type: 'baril', x: 3.3, z: -1.7 }],
+    furniture: [
+      { type: 'table', x: -8.6, z: -2.4 }, { type: 'chaise', x: -7.7, z: -2.4, r: 3 }, { type: 'table', x: -8.6, z: 1.2 }, { type: 'chaise', x: -7.7, z: 1.2, r: 3 }, { type: 'table', x: -8.6, z: 4.4 }, { type: 'piano', x: -7.0, z: 6.55, r: 2 },
+      { type: 'cuisiniere', x: -2.5, z: -6.5 }, { type: 'frigo', x: -1.5, z: -6.55 }, { type: 'comptoir', x: 1.0, z: -4.5 },
+      { type: 'comptoir', x: 1.5, z: 1.0 }, { type: 'canape', x: -3.4, z: 1.0, r: 1 }, { type: 'plante', x: 3.5, z: -0.5 },
+      { type: 'lit', x: 8.5, z: -3.5, r: 3 }, { type: 'armoire', x: 4.45, z: -1.5, r: 1 },
+      { type: 'canape', x: 7.0, z: 6.45, r: 2 }, { type: 'fauteuil', x: 9.3, z: 1.2, r: 3 }, { type: 'table', x: 6.5, z: 4.0 },
+    ],
+    spawns: [[-2, 8.6, 0], [3.4, -7.8, -PI / 2]],
+    plans: [
+      [wp(-2, 8, [-2, 5], true), wp(-2, 6, [-2.6, 4.6]), wp(-0.6, 6.26, [4, 6.26]), wp(4.6, 6.26, [6, 3]), wp(5.0, 4.0, [7, 0]),
+        wp(7, 1.2, [7, -2]), wp(7, -1.2, [5, -6.2]), wp(5.2, -5.0, [5, -6.2])],
+      [wp(3.8, -7.8, [6, -7.8], true), wp(8.6, -7.75, [8.8, -7]), wp(8.8, -6.2, [6, -3.5])],
     ],
   },
 ];
@@ -1979,11 +2139,12 @@ function buildLevelGeometry() {
   wallPieces = []; wallMeshes = []; wallBoxes = [];
   buildWalls();
   buildGlasses();
+  buildStairs();
   doors = L.doors.map((d) => {
     const pivot = new THREE.Group();
     const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), d.locked ? 0xef4444 : 0xfb923c, d.locked ? 0.2 : 0.14);
     mesh.position.set(d.along === 'x' ? 0.5 : 0, 1.05, d.along === 'x' ? 0 : 0.5);
-    pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, 0, d.along === 'x' ? d.z : d.z - 0.5);
+    pivot.position.set(d.along === 'x' ? d.x - 0.5 : d.x, Y(d.x, d.z), d.along === 'x' ? d.z : d.z - 0.5);
     pivot.add(mesh);
     levelGroup.add(pivot);
     // battant ouvert : un collisionneur invisible fixé en position ouverte (l'animation reste visuelle,
@@ -2012,7 +2173,7 @@ function buildLevelGeometry() {
       lock.position.set(d.along === 'x' ? 0.86 : 0, 1.0, d.along === 'x' ? 0 : 0.86);
       mesh.parent.add(lock);
       door.lockMesh = lock; door.lockLed = led;
-      door.lockPos = new V3(d.along === 'x' ? d.x + 0.36 : d.x, 1.0, d.along === 'x' ? d.z : d.z + 0.36);
+      door.lockPos = new V3(d.along === 'x' ? d.x + 0.36 : d.x, 1.0 + Y(d.x, d.z), d.along === 'x' ? d.z : d.z + 0.36);
     }
     return door;
   });
@@ -2041,7 +2202,7 @@ function buildLevelGeometry() {
     const baseMat = new THREE.MeshBasicMaterial({ color: 0x1a1d22 });
     for (const r of L.rooms) {
       const g = new THREE.Group();
-      g.position.set((r.x0 + r.x1) / 2, 2.72, r.z0 + 0.22);
+      g.position.set((r.x0 + r.x1) / 2, 2.72 + (r.y || 0), r.z0 + 0.22);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 10), baseMat);
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone());
       dome.position.y = 0.03;
@@ -2070,7 +2231,7 @@ function buildLevelGeometry() {
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
     led.position.set(0.07, 0.045, 0);
     g.add(disc, cap, led);
-    g.position.set(x, 0, z);
+    g.position.set(x, Y(x, z), z);
     levelGroup.add(g);
     return { x, z, i, g, led, alive: true, mine: true };
   });
@@ -2082,7 +2243,7 @@ function buildLevelGeometry() {
       // r : rotation (en quarts de tour) — la boîte de collision suit
       const q = ((d.r || 0) % 4 + 4) % 4, sw = q % 2 ? F.d : F.w, sd = q % 2 ? F.w : F.d;
       mesh = new THREE.Mesh(new THREE.BoxGeometry(sw, F.h, sd), new THREE.MeshBasicMaterial({ visible: false }));
-      mesh.position.set(d.x, F.h / 2, d.z);
+      mesh.position.set(d.x, F.h / 2 + Y(d.x, d.z), d.z);
       const g = new THREE.Group();
       F.build(g);
       g.rotation.y = q * Math.PI / 2; g.position.y = -F.h / 2;
@@ -2098,8 +2259,8 @@ function buildLevelGeometry() {
       mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x4a2f18 })));
       for (const y of [-0.08, 0.08]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.352, 0.035, 0.352), fmat(0xe0b040)); b.position.y = y; mesh.add(b); }
       const lid = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.1), fmat(0xffe14d)); lid.position.y = 0.156; mesh.add(lid);
-      mesh.position.set(d.x, 0.15, d.z); mesh.rotation.y = d.r || 0;
-      const prop = { ...d, mesh, maxHp: 1, hp: 0, alive: true, box: { minX: d.x - 0.17, maxX: d.x + 0.17, minZ: d.z - 0.17, maxZ: d.z + 0.17 } };
+      mesh.position.set(d.x, 0.15 + Y(d.x, d.z), d.z); mesh.rotation.y = d.r || 0;
+      const prop = { ...d, mesh, maxHp: 2, hp: 0, alive: true, box: { minX: d.x - 0.17, maxX: d.x + 0.17, minZ: d.z - 0.17, maxZ: d.z + 0.17 } };
       mesh.userData.prop = prop;
       levelGroup.add(mesh);
       return prop;
@@ -2112,7 +2273,7 @@ function buildLevelGeometry() {
         new V3(-0.4, -0.4, -0.401), new V3(0.4, 0.4, -0.401), new V3(0.401, -0.4, -0.4), new V3(0.401, 0.4, 0.4),
       ]), new THREE.LineBasicMaterial({ color: 0x4a2f18 }));
       mesh.add(cross);
-      mesh.position.set(d.x, 0.4, d.z);
+      mesh.position.set(d.x, 0.4 + Y(d.x, d.z), d.z);
     } else {
       mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10), new THREE.MeshStandardMaterial({ color: 0xc0392b, flatShading: true, roughness: 0.6 }));
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xf5c518, flatShading: true }));
@@ -2120,7 +2281,7 @@ function buildLevelGeometry() {
       const tag = makeTag('⚠', '#f5c518');
       tag.position.y = 0.75; tag.scale.multiplyScalar(0.6);
       mesh.add(tag);
-      mesh.position.set(d.x, 0.45, d.z);
+      mesh.position.set(d.x, 0.45 + Y(d.x, d.z), d.z);
     }
     const h = d.type === 'caisse' ? 0.4 : 0.3;
     const prop = { ...d, mesh, maxHp: d.type === 'caisse' ? 3 : 1, hp: 0, alive: true, box: { minX: d.x - h, maxX: d.x + h, minZ: d.z - h, maxZ: d.z + h } };
@@ -2165,15 +2326,34 @@ function buildWalls() {
   wallPieces = []; wallMeshes = []; wallBoxes = [];
   for (const w of L.walls) {
     if (w.win) {
-      const [cx, cz, sx, sz] = seg(w.x1, w.z1, w.x2, w.z2);
-      addWallPiece(cx, cz, sx, sz, 0, SILL, true);
-      addWallPiece(cx, cz, sx, sz, LINTEL, WALL_H, false);
+      const [cx, cz, sx, sz] = seg(w.x1, w.z1, w.x2, w.z2), y0 = w.y0 || 0;
+      addWallPiece(cx, cz, sx, sz, y0, y0 + SILL, true);
+      addWallPiece(cx, cz, sx, sz, y0 + LINTEL, y0 + WALL_H, false);
       continue;
     }
-    const [wx, wz, sx, sz, h] = w;
-    addWallPiece(wx, wz, sx, sz, 0, h, h < 2);
+    const [wx, wz, sx, sz, h, y0 = 0] = w;
+    addWallPiece(wx, wz, sx, sz, y0, y0 + h, h < 2 && !y0);
+  }
+  // dalles des étages : on marche dessus (pas de boîte de collision), mais elles arrêtent balles et regards
+  for (const p of L.heights || []) {
+    const piece = addWallPiece((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0, 0, p.h - 0.02, false);
+    wallBoxes.splice(wallBoxes.indexOf(piece.box), 1);
+    piece.slab = true;
   }
   wallsDirty = false;
+}
+// escaliers : des marches (visuelles), la montée elle-même est la rampe de Y()
+function buildStairs() {
+  for (const st of L.stairs || []) {
+    const len = st.axis === 'x' ? st.x1 - st.x0 : st.z1 - st.z0, wid = st.axis === 'x' ? st.z1 - st.z0 : st.x1 - st.x0;
+    const n = Math.max(3, Math.round(Math.abs(st.h1 - st.h0) / 0.18));
+    for (let i = 0; i < n; i++) {
+      const h = st.h0 + (st.h1 - st.h0) * (i + 1) / n, l = len / n, c = (i + 0.5) * l;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(st.axis === 'x' ? l : wid, Math.max(0.05, h), st.axis === 'x' ? wid : l), fmat(i % 2 ? 0x6b7078 : 0x787d86));
+      m.position.set(st.axis === 'x' ? st.x0 + c : (st.x0 + st.x1) / 2, Math.max(0.05, h) / 2, st.axis === 'x' ? (st.z0 + st.z1) / 2 : st.z0 + c);
+      levelGroup.add(m);
+    }
+  }
 }
 // vitres : purement visuelles, elles volent en éclats au premier projectile qui les traverse
 const SILL = 0.95, LINTEL = 2.05;
@@ -2186,12 +2366,12 @@ function buildGlasses() {
     const alongX = Math.abs(w.x2 - w.x1) > Math.abs(w.z2 - w.z1);
     const len = alongX ? Math.abs(w.x2 - w.x1) : Math.abs(w.z2 - w.z1);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, LINTEL - SILL), glassMat);
-    m.position.set((w.x1 + w.x2) / 2, (SILL + LINTEL) / 2, (w.z1 + w.z2) / 2);
+    m.position.set((w.x1 + w.x2) / 2, (w.y0 || 0) + (SILL + LINTEL) / 2, (w.z1 + w.z2) / 2);
     if (!alongX) m.rotation.y = Math.PI / 2;
     const frame = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.5 }));
     m.add(frame);
     levelGroup.add(m);
-    glasses.push({ alongX, c: alongX ? w.z1 : w.x1, a0: Math.min(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), a1: Math.max(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), mesh: m, broken: false });
+    glasses.push({ alongX, c: alongX ? w.z1 : w.x1, a0: Math.min(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), a1: Math.max(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), mesh: m, broken: false, y0: w.y0 || 0 });
   }
 }
 function glassCheck(p, d, len) {
@@ -2202,7 +2382,7 @@ function glassCheck(p, d, len) {
     const t = (gl.c - (gl.alongX ? p.z : p.x)) / dc;
     if (t < 0 || t > len) continue;
     const a = (gl.alongX ? p.x : p.z) + (gl.alongX ? d.x : d.z) * t, y = p.y + d.y * t;
-    if (a < gl.a0 || a > gl.a1 || y < SILL || y > LINTEL) continue;
+    if (a < gl.a0 || a > gl.a1 || y < gl.y0 + SILL || y > gl.y0 + LINTEL) continue;
     gl.broken = true; gl.mesh.visible = false;
     const at = p.clone().addScaledVector(d, t);
     const n = gl.alongX ? new V3(0, 0, Math.sign(d.z)) : new V3(Math.sign(d.x), 0, 0);
@@ -2261,9 +2441,9 @@ function damageDoor(d, at, dir) {
   if (d.hits < DOOR_HITS) return;
   d.blown = true; d.open = true; d.locked = false; d.pivot.visible = false;
   if (d.lockMesh) d.lockMesh.visible = false;
-  const c = new V3(d.x, 1.0, d.z);
+  const c = new V3(d.x, 1.0 + Y(d.x, d.z), d.z);
   PFX.wood(c, dir, 55, [0x6b4426, 0x8a5a36, 0x3a2412, 0x2a1406], 0xc9a77c, 0.5);
-  comicPop(new V3(d.x, 1.6, d.z), '#ffe14d', 'CRAC !');
+  comicPop(new V3(d.x, 1.6 + Y(d.x, d.z), d.z), '#ffe14d', 'CRAC !');
   sfx.crash(c);
 }
 function applyLook() {
@@ -2888,7 +3068,7 @@ function placeHostages(seed) {
   const guards = enemies.filter((e) => e.guard);
   HS().forEach((h, k) => {
     const [hx, hz, gx, gz] = spots[k];
-    h.pos.set(hx, 0, hz); h.g.position.copy(h.pos);
+    h.pos.set(hx, Y(hx, hz), hz); h.g.position.copy(h.pos);
     const g = guards[k] || null;
     h.guard = g;
     if (g) {
@@ -2960,7 +3140,7 @@ function updateGhostVisual(a, dt) {
     const px = a.ppx ?? a.head.x, pz = a.ppz ?? a.head.z;
     const x = px + (a.head.x - px) * renderAlpha, z = pz + (a.head.z - pz) * renderAlpha;
     smoothMove(v.ch, x, z, _ge.y, dt);
-    v.ch.wrap.position.set(x, a.alive ? 0 : 0.15, z);
+    v.ch.wrap.position.set(x, (a.alive ? 0 : 0.15) + Y(x, z), z);
     v.ch.wrap.rotation.set(a.alive ? 0 : -Math.PI / 2, v.ch.vyaw, 0, 'YXZ');
     v.vx = x; v.vz = z;
     if (a.alive) footstep(v.ch, x, z, dt, 0.45);
@@ -3270,13 +3450,14 @@ function raySphere(o, d, cx, cy, cz, r) {
   return t > 0 ? t : Infinity;
 }
 function rayEnemy(o, d, e) {
-  let t = raySphere(o, d, e.x, 1.72, e.z, 0.15);
-  for (const y of [0.45, 0.9, 1.3]) t = Math.min(t, raySphere(o, d, e.x, y, e.z, 0.25));
+  const b = Y(e.x, e.z);
+  let t = raySphere(o, d, e.x, 1.72 + b, e.z, 0.15);
+  for (const y of [0.45, 0.9, 1.3]) t = Math.min(t, raySphere(o, d, e.x, y + b, e.z, 0.25));
   return t;
 }
 function rayHostage(o, d, h) {
-  const p = h.pos;
-  return Math.min(raySphere(o, d, p.x, 1.72, p.z, 0.14), raySphere(o, d, p.x, 1.3, p.z, 0.23), raySphere(o, d, p.x, 0.9, p.z, 0.23), raySphere(o, d, p.x, 0.45, p.z, 0.2));
+  const p = h.pos, b = Y(p.x, p.z);
+  return Math.min(raySphere(o, d, p.x, 1.72 + b, p.z, 0.14), raySphere(o, d, p.x, 1.3 + b, p.z, 0.23), raySphere(o, d, p.x, 0.9 + b, p.z, 0.23), raySphere(o, d, p.x, 0.45 + b, p.z, 0.2));
 }
 const _tmp = new V3(), _dir = new V3();
 function hasLOS(from, to) {
@@ -3350,30 +3531,30 @@ function rebuildPlanVisuals() {
     const sel = inPlan && i === selected;
     const op = inPlan ? (sel ? 1 : 0.22) : 0.3;
     const pts = planPoints(i);
-    planGroup.add(lineMesh(pts.map((p) => new V3(p.x, 0.07, p.z)), ag.color, op));
+    planGroup.add(lineMesh(pts.map((p) => new V3(p.x, 0.07 + Y(p.x, p.z), p.z)), ag.color, op));
     pts.forEach((p, k) => {
       if (k === 0) {
         if (inPlan) {
           const t = makeTag(String(i + 1), ag.css);
-          t.position.set(p.x, 0.6, p.z); t.scale.multiplyScalar(TS * (sel ? 1.3 : 0.9));
+          t.position.set(p.x, 0.6 + Y(p.x, p.z), p.z); t.scale.multiplyScalar(TS * (sel ? 1.3 : 0.9));
           t.material.opacity = sel ? 1 : 0.6;
           planGroup.add(t);
         }
         return;
       }
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 20), new THREE.MeshBasicMaterial({ color: ag.color, transparent: true, opacity: op, side: THREE.DoubleSide }));
-      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.08, p.z);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.08 + Y(p.x, p.z), p.z);
       planGroup.add(ring);
       if (p.aim && (sel || !inPlan)) {
         const a = new V3(p.aim[0], 0.09, p.aim[1]);
-        planGroup.add(lineMesh([new V3(p.x, 0.09, p.z), a], p.flash ? 0xffffff : ag.color, op * 0.7));
+        planGroup.add(lineMesh([new V3(p.x, 0.09 + Y(p.x, p.z), p.z), a], p.flash ? 0xffffff : ag.color, op * 0.7));
         const tip = new THREE.Mesh(new THREE.CircleGeometry(p.flash ? 0.35 : 0.12, 14), new THREE.MeshBasicMaterial({ color: p.flash ? 0xffffff : ag.color, transparent: true, opacity: op * (p.flash ? 0.4 : 0.9), side: THREE.DoubleSide }));
         tip.rotation.x = -Math.PI / 2; tip.position.copy(a);
         planGroup.add(tip);
       }
       if (sel) {   // numéro d'étape (+ icône GO / flash) uniquement pour l'agent en cours d'édition
         const t = makeTag(`${k}${p.hold ? ' GO' : ''}${p.flash ? ' ✸' : ''}`, ag.css);
-        t.position.set(p.x, 0.5, p.z); t.scale.multiplyScalar(TS);
+        t.position.set(p.x, 0.5 + Y(p.x, p.z), p.z); t.scale.multiplyScalar(TS);
         planGroup.add(t);
       }
     });
@@ -3396,8 +3577,19 @@ function segmentClear(a, b) {
   const len = _dir.length();
   if (len < 0.05) return true;
   _dir.divideScalar(len);
-  raycaster.set(_tmp.set(a.x, 0.5, a.z), _dir); raycaster.far = len;
-  return raycaster.intersectObjects(wallMeshes.concat(props.map((p) => p.mesh)), false).length === 0;
+  // test en plan (2D) contre les mêmes boîtes que les déplacements : marche aussi avec les étages
+  const boxes = wallBoxes.concat(props.map((p) => p.box));
+  for (const bx of boxes) {
+    let t0 = 0, t1 = len;
+    for (const [o, dd, lo, hi] of [[a.x, _dir.x, bx.minX, bx.maxX], [a.z, _dir.z, bx.minZ, bx.maxZ]]) {
+      if (Math.abs(dd) < 1e-9) { if (o <= lo || o >= hi) { t0 = 1; t1 = 0; } continue; }
+      let u0 = (lo - o) / dd, u1 = (hi - o) / dd;
+      if (u0 > u1) [u0, u1] = [u1, u0];
+      t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
+    }
+    if (t0 < t1) return false;
+  }
+  return true;
 }
 function planAdd(x, z) {
   if (selected > 2) return planSay('Choisissez un agent (1, 2 ou 3) pour tracer son chemin.');
@@ -3688,19 +3880,20 @@ function resetWorld(seed) {
       e.wPause = 0.5 + e.wrng() * 2; e.wTarget = null; e.wLook = e.baseYaw; e.walking = false;
     }
     if (!e.reinf) e.g.visible = true;
-    e.g.position.set(e.x, 0, e.z); e.g.rotation.set(0, e.yaw, 0);
+    e.g.position.set(e.x, 0 + Y(e.x, e.z), e.z); e.g.rotation.set(0, e.yaw, 0);
     e.px = e.x; e.pz = e.z; e.pyaw = e.yaw;
     e.eyes.visible = true; e.eyes.material.color.setHex(0xff8090);
     e.cone.visible = !e.pts && !e.reinf;
   }
-  for (const p of props) { p.alive = true; p.hp = p.maxHp; p.mesh.visible = true; }
+  for (const p of props) { p.alive = true; p.hp = p.maxHp; p.mesh.visible = true; if (p.type === 'butin') { p.mesh.rotation.z = 0; p.mesh.scale.set(1, 1, 1); } }
+  clearPickups(); timeBank = 0;
   firstFreeTick = null;
   for (const h of hostages) h.g.visible = false;
   for (const h of HS()) {
-    h.alive = true; h.g.visible = true; h.g.position.y = 0;
+    h.alive = true; h.g.visible = true; h.g.position.y = Y(h.pos.x, h.pos.z);
     h.px = h.pos.x; h.pz = h.pos.z;
     h.g.rotation.set(0, h.yaw, 0, 'YXZ');
-    h.head.set(h.pos.x, 1.6, h.pos.z);
+    h.head.set(h.pos.x, 1.6 + Y(h.pos.x, h.pos.z), h.pos.z);
     h.leader = null; h.trail = []; h.moving = false; h.safe = false; h.freed = false;
   }
   alarmStop();
@@ -3720,7 +3913,7 @@ function baseActor(i, kind) {
 }
 const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _off = new V3();
 function aiPose(a) {
-  a.head.set(a.x, 1.68, a.z);
+  a.head.set(a.x, 1.68 + Y(a.x, a.z), a.z);
   _eul.set(a.pitch, a.yaw, 0); a.hq.setFromEuler(_eul);
   a.gun.copy(a.head).add(_off.set(0.16, -0.22, -0.3).applyQuaternion(a.hq)); a.gq.copy(a.hq);
 }
@@ -3862,13 +4055,13 @@ function noiseAt(at, r) {
 // un camarade tombe : seuls ceux qui le voient donnent l'alerte
 const _wit = new V3(), _wit2 = new V3();
 function witnesses(victim) {
-  _wit2.set(victim.x, 1.1, victim.z);
+  _wit2.set(victim.x, 1.1 + Y(victim.x, victim.z), victim.z);
   for (const e of liveEnemies()) {
     if (e.alertTick !== null || e.stun > 0) continue;
     const dx = victim.x - e.x, dz = victim.z - e.z, d = Math.hypot(dx, dz);
     if (d > VIEW_DIST || d < 0.01) continue;
     if ((dx * -Math.sin(e.yaw) + dz * -Math.cos(e.yaw)) / d < FOV_COS) continue;
-    if (!hasLOS(_wit.set(e.x, 1.68, e.z), _wit2)) continue;
+    if (!hasLOS(_wit.set(e.x, 1.68 + Y(e.x, e.z), e.z), _wit2)) continue;
     alertEnemy(e, victim.x, victim.z);
   }
 }
@@ -3879,7 +4072,7 @@ function breachDoor(d, how, by = null, side = 1) {
   if (!d.locked && how === 'shot') return;
   d.locked = false;
   if (d.lockMesh) d.lockMesh.visible = false;
-  const c = new V3(d.x, 1.0, d.z);
+  const c = new V3(d.x, 1.0 + Y(d.x, d.z), d.z);
   // les deux pièces de part et d'autre entendent
   for (const sd of [1, -1]) { const [x, z] = doorSidePoint(d, sd, 0.8); alertRoom(x, z, d.x, d.z); }
   if (how === 'shot') {
@@ -3893,11 +4086,11 @@ function breachDoor(d, how, by = null, side = 1) {
   }
   // charge : le battant vole en éclats ; souffle dirigé vers la pièce d'en face
   d.blown = true; d.open = true; d.pivot.visible = false;
-  PFX.wood(new V3(d.x, 1.0, d.z), new V3(-d.out[0] * side, 0.3, -d.out[1] * side), 70);
+  PFX.wood(new V3(d.x, 1.0 + Y(d.x, d.z), d.z), new V3(-d.out[0] * side, 0.3, -d.out[1] * side), 70);
   PFX.blast(c, 1.3, 1.2);
   fireball(c, 1.4);
   starBurst(c, 0xffb050, 26, 2.0, 0.4);
-  comicPop(new V3(d.x, 1.6, d.z), '#ffe14d', 'BREACH !');
+  comicPop(new V3(d.x, 1.6 + Y(d.x, d.z), d.z), '#ffe14d', 'BREACH !');
   sfx.boom(1.1, c);
   if (renderer.xr.isPresenting) { haptic('left', 0.8, 200); haptic('right', 0.8, 200); }
   const room = roomOf(...doorSidePoint(d, -side, 0.8));
@@ -3907,7 +4100,7 @@ function breachDoor(d, how, by = null, side = 1) {
     if (roomOf(e.x, e.z) !== room) continue;
     const dist = Math.hypot(e.x - d.x, e.z - d.z);
     if (dist < CHARGE_KILL) killEnemy(e, null, _tmp.set(e.x - d.x, 0, e.z - d.z).normalize().clone());
-    else if (dist < CHARGE_STUN && hasLOS(inner, _tmp.set(e.x, 1.6, e.z))) e.stun = Math.max(e.stun, STUN);
+    else if (dist < CHARGE_STUN && hasLOS(inner, _tmp.set(e.x, 1.6 + Y(e.x, e.z), e.z))) e.stun = Math.max(e.stun, STUN);
   }
   for (const m of mines) if (m.alive && Math.hypot(m.x - d.x, m.z - d.z) < 1.6 && roomOf(m.x, m.z) === room) detonateMine(m);
 }
@@ -3941,12 +4134,12 @@ const MINE_TRIGGER = 0.5, MINE_KILL = 1.4;
 function detonateMine(m) {
   if (!m.alive) return;
   m.alive = false; m.g.visible = false;
-  const c = new V3(m.x, 0.3, m.z);
+  const c = new V3(m.x, 0.3 + Y(m.x, m.z), m.z);
   PFX.blast(c, 0.9, 1.0);
-  PFX.metal(new V3(m.x, 0.05, m.z), [0x2b3036, 0x3a4048, 0x5b6470], 20);
+  PFX.metal(new V3(m.x, 0.05 + Y(m.x, m.z), m.z), [0x2b3036, 0x3a4048, 0x5b6470], 20);
   fireball(c, 1.1);
   scorch(m.x, m.z);
-  comicPop(new V3(m.x, 1.0, m.z), '#ffe14d', 'BAM !');
+  comicPop(new V3(m.x, 1.0 + Y(m.x, m.z), m.z), '#ffe14d', 'BAM !');
   sfx.boom(0.9, c);
   alertRoom(m.x, m.z);
   for (const a of actors) {
@@ -4066,12 +4259,12 @@ function escortOne(h) {
       if (Math.hypot(ld.head.x - h.pos.x, ld.head.z - h.pos.z) < gap) break;
     }
   }
-  h.head.set(h.pos.x, 1.6, h.pos.z);
+  h.head.set(h.pos.x, 1.6 + Y(h.pos.x, h.pos.z), h.pos.z);
   for (const m of mines) if (m.alive && Math.hypot(m.x - h.pos.x, m.z - h.pos.z) < MINE_TRIGGER) detonateMine(m);
   if (!playing() || !h.alive) return;
   if (Math.hypot(h.pos.x - L.exit.x, h.pos.z - L.exit.z) < L.exit.r) {
     h.safe = true; h.moving = false;
-    comicPop(new V3(h.pos.x, 2.0, h.pos.z), '#4ade80', 'SAUVÉ !');
+    comicPop(new V3(h.pos.x, 2.0 + Y(h.pos.x, h.pos.z), h.pos.z), '#4ade80', 'SAUVÉ !');
     if (HS().every((o) => o.safe)) endRun('win', `${nHost > 1 ? 'Otages mis' : 'Otage mis'} en sécurité en ${(tick * DT).toFixed(1)} s.`);
   }
 }
@@ -4087,7 +4280,7 @@ function freeHostage(h, by) {
   h.freed = true; h.freeTick = tick;
   const first = firstFreeTick === null;
   if (first) firstFreeTick = tick;
-  comicPop(new V3(h.pos.x, 2.0, h.pos.z), '#4ade80', 'LIBRE !');
+  comicPop(new V3(h.pos.x, 2.0 + Y(h.pos.x, h.pos.z), h.pos.z), '#4ade80', 'LIBRE !');
   if (L.exit) {
     // niveaux d'exfiltration : l'otage suit celui qui l'a libéré (ou la file d'otages qui le suit déjà)
     let ld = by;
@@ -4113,16 +4306,16 @@ const killLog = [];
 function killEnemy(e, at = null, dir = null, silent = false) {
   killLog.push([state, tick, enemies.indexOf(e)]);
   e.alive = false;
-  const p = at || new V3(e.x, 1.2, e.z);
+  const p = at || new V3(e.x, 1.2 + Y(e.x, e.z), e.z);
   if (silent) {
     // élimination discrète : le corps se défait en morceaux, sans flammes ni fracas
-    explodeBody(new V3(e.x, 0, e.z), PALETTE.mechant, dir, 60);
+    explodeBody(new V3(e.x, 0 + Y(e.x, e.z), e.z), PALETTE.mechant, dir, 60);
     comicPop(p, '#a7f3d0', 'PFFT…');
     sfx.bodyHit(p);
     e.g.visible = false; e.cone.visible = false;
     return;
   }
-  explodeBody(new V3(e.x, 0, e.z), PALETTE.mechant, dir);
+  explodeBody(new V3(e.x, 0 + Y(e.x, e.z), e.z), PALETTE.mechant, dir);
   starBurst(p, 0xffd080, 18, 0.7, 0.3);
   ringPop(p, 0xff8050, 0.9, 0.35);
   fireball(p, 0.55, 0xff7a30);
@@ -4136,7 +4329,7 @@ function killHostage(h, msg) {
   if (!h.alive) return;
   h.alive = false;
   h.g.rotation.set(-Math.PI / 2, h.yaw, 0, 'YXZ');
-  h.g.position.y = 0.15;
+  h.g.position.y = 0.15 + Y(h.pos.x, h.pos.z);
   endRun('fail', msg);
 }
 const liveEnemies = () => enemies.filter((e) => e.active && e.alive);
@@ -4293,7 +4486,11 @@ function damageProp(p, at, dir, by = null) {
   if (!p.alive) return;
   p.hp--;
   if (by) p.by = by;
-  if (p.type === 'caisse') {
+  if (p.type === 'butin') {
+    PFX.wood(at, dir, 8, [0xa8743e, 0x8a5a36, 0xe0b040], 0xc9a77c, 0.08);
+    sfx.thwack(at);
+    if (p.hp > 0) { p.mesh.rotation.z = 0.12; p.mesh.scale.set(1.04, 0.9, 1.04); }   // fendue
+  } else if (p.type === 'caisse') {
     PFX.wood(at, dir, 7);
     sfx.thwack(at);
   } else if (p.F) {
@@ -4328,69 +4525,90 @@ function lootSpots() {
       if (!wallBoxes.some((w) => x > w.minX - 0.8 && x < w.maxX + 0.8 && z > w.minZ - 0.8 && z < w.maxZ + 0.8)) continue;   // le long des murs : hors des passages
       if (segs.some(([ax, az, bx, bz]) => segDist(x, z, ax, az, bx, bz) < 0.7)) continue;
       if (roomOf(x, z) !== L.rooms.indexOf(rm)) continue;
-      out.push({ type: 'butin', x: +x.toFixed(2), z: +z.toFixed(2), r: r() * 1.5, k: out.length });
+      const roll = r(), loot = roll < 0.5 || (roll >= 0.75 && L.safeHostages) ? 'argent' : roll < 0.75 ? 'vie' : 'temps';
+      out.push({ type: 'butin', x: +x.toFixed(2), z: +z.toFixed(2), r: r() * 1.5, k: out.length, loot });
       break;
     }
   }
   return out;
 }
 const LOOT_TIME = 6;
+// la caissette cassée laisse tomber son contenu : il faut passer dessus pour le ramasser
+let pickups = [], timeBank = 0;
+const PICK_LOOK = { argent: [0xffe14d, '€'], vie: [0xff4d7a, '♥'], temps: [0x67e8f9, '⏱'] };
 function lootBreak(p, dir) {
-  const c = new V3(p.x, 0.25, p.z);
+  const c = new V3(p.x, 0.25 + Y(p.x, p.z), p.z);
   PFX.wood(c, dir || new V3(0, 1, 0), 22, [0xa8743e, 0x8a5a36, 0xe0b040], 0xc9a77c, 0.15);
-  starBurst(new V3(p.x, 0.4, p.z), 0xffe14d, 16, 0.6, 0.3);
+  starBurst(c.clone().setY(c.y + 0.15), 0xffe14d, 16, 0.6, 0.3);
   sfx.crash(c);
-  const counting = L.safeHostages ? [] : HS().filter((h) => h.guard && h.guard.alertTick !== null && h.guard.alive && h.alive && !h.freed);
-  const a = p.by && p.by.alive ? p.by : null;
-  const maxHp = a ? (curRun && a.i === curRun.live ? maxHpLive() : a.kind === 'ai' ? 2 : 3) : 0;
-  if (counting.length) {
-    for (const h of counting) h.guard.alertTick += Math.round(LOOT_TIME / DT);
-    comicPop(new V3(p.x, 0.9, p.z), '#67e8f9', `+${LOOT_TIME} s`);
-    sfx.go();
-  } else if (a && a.hp < maxHp) {
-    a.hp++;
-    comicPop(new V3(p.x, 0.9, p.z), '#ff7aa8', '+1 ♥');
-    sfx.go();
-  } else {
-    const amt = 10 + Math.floor(mulberry32(runSeed * 977 + p.k * 31 + levelIdx)() * 5) * 5;
-    runMoney += amt;
-    comicPop(new V3(p.x, 0.9, p.z), '#ffe14d', `+${amt} €`);
-    PFX.metal(new V3(p.x, 0.3, p.z), [0xffe14d, 0xf5c518, 0xfff2b0], 14);
-    sfx.metal(c);
+  const [col, ch] = PICK_LOOK[p.loot] || PICK_LOOK.argent;
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(p.loot === 'argent' ? new THREE.CylinderGeometry(0.13, 0.13, 0.04, 16) : p.loot === 'vie' ? new THREE.OctahedronGeometry(0.13) : new THREE.TorusGeometry(0.1, 0.03, 6, 16), new THREE.MeshBasicMaterial({ color: col }));
+  if (p.loot === 'argent') core.rotation.x = Math.PI / 2;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const tag = makeTag(ch, '#' + col.toString(16).padStart(6, '0'));
+  tag.position.y = 0.32; tag.scale.multiplyScalar(0.55);
+  g.add(core, halo, tag);
+  g.position.set(p.x, 0.35 + Y(p.x, p.z), p.z);
+  scene.add(g);
+  pickups.push({ x: p.x, z: p.z, kind: p.loot || 'argent', k: p.k, g, core, t: 0 });
+}
+function clearPickups() { for (const q of pickups) scene.remove(q.g); pickups = []; }
+// au pas de simulation : un agent (vous, l'équipe ou votre rediffusion) qui passe dessus ramasse
+function updatePickups() {
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const q = pickups[i];
+    q.t += DT;
+    const a = actors.find((o) => o.alive && Math.hypot(o.head.x - q.x, o.head.z - q.z) < 0.6 && Math.abs(o.head.y - 1.6 - Y(q.x, q.z)) < 1.2);
+    if (!a) continue;
+    const maxHp = curRun && a.i === curRun.live ? maxHpLive() : a.kind === 'ai' ? 2 : 3;
+    if (q.kind === 'vie' && a.hp >= maxHp) continue;                  // pas blessé : la vie reste par terre
+    const at = new V3(q.x, 0.9 + Y(q.x, q.z), q.z);
+    if (q.kind === 'temps') { timeBank += LOOT_TIME; comicPop(at, '#67e8f9', `+${LOOT_TIME} s`); sfx.go(); }
+    else if (q.kind === 'vie') { a.hp++; comicPop(at, '#ff7aa8', '+1 ♥'); sfx.go(); }
+    else {
+      const amt = 10 + Math.floor(mulberry32(runSeed * 977 + q.k * 31 + levelIdx)() * 5) * 5;
+      runMoney += amt;
+      comicPop(at, '#ffe14d', `+${amt} €`);
+      PFX.metal(at, [0xffe14d, 0xf5c518, 0xfff2b0], 14);
+      sfx.metal(at);
+    }
+    if (a.isLive) haptic('right', 0.5, 60);
+    scene.remove(q.g); pickups.splice(i, 1);
   }
 }
 function destroyProp(p, dir = null) {
   if (!p.alive) return;
   p.alive = false;
   p.mesh.visible = false;
-  const c = new V3(p.x, 0.5, p.z);
+  const c = new V3(p.x, 0.5 + Y(p.x, p.z), p.z);
   if (p.F) {
     // meuble : il part en morceaux à ses couleurs (livres, coussins, feuilles…)
     const big = p.F.w * p.F.d * p.F.h;
     const n = Math.round(Math.min(70, 18 + big * 45));
-    PFX.wood(new V3(p.x, p.F.h * 0.4, p.z), dir || new V3(0, 1, 0), n, p.F.cols, p.F.dust, Math.min(0.9, Math.max(p.F.w, p.F.d) / 2));
-    if (p.type === 'canape') PFX.puff(new V3(p.x, 0.5, p.z), p.F.cols[0], 30);
-    starBurst(new V3(p.x, p.F.h * 0.6, p.z), 0xffd28a, 10, 0.5, 0.25);
-    comicPop(new V3(p.x, p.F.h + 0.3, p.z), '#ffe14d', p.type === 'plante' ? 'PLOC !' : p.type === 'armoire' ? 'CRAAC !' : 'CRAC !');
+    PFX.wood(new V3(p.x, p.F.h * 0.4 + Y(p.x, p.z), p.z), dir || new V3(0, 1, 0), n, p.F.cols, p.F.dust, Math.min(0.9, Math.max(p.F.w, p.F.d) / 2));
+    if (p.type === 'canape') PFX.puff(new V3(p.x, 0.5 + Y(p.x, p.z), p.z), p.F.cols[0], 30);
+    starBurst(new V3(p.x, p.F.h * 0.6 + Y(p.x, p.z), p.z), 0xffd28a, 10, 0.5, 0.25);
+    comicPop(new V3(p.x, p.F.h + 0.3 + Y(p.x, p.z), p.z), '#ffe14d', p.type === 'plante' ? 'PLOC !' : p.type === 'armoire' ? 'CRAAC !' : 'CRAC !');
     sfx.crash(c);
     return;
   }
   if (p.type === 'butin') { lootBreak(p, dir); return; }
   if (p.type === 'caisse') {
-    PFX.wood(new V3(p.x, 0.2, p.z), dir || new V3(0, 1, 0), 45);
+    PFX.wood(new V3(p.x, 0.2 + Y(p.x, p.z), p.z), dir || new V3(0, 1, 0), 45);
     starBurst(c, 0xffd28a, 12, 0.5, 0.25);
     comicPop(c, '#ffe14d', 'CRAC !');
     sfx.crash(c);
     return;
   }
   // baril : explosion qui emporte tout dans un rayon de 2,6 m (si rien ne fait écran)
-  fireball(new V3(p.x, 0.8, p.z), BARREL_RADIUS * 0.8);
-  PFX.metal(new V3(p.x, 0.2, p.z), [0xc0392b, 0xf5c518, 0x333333, 0xa02a20], 50);
-  PFX.blast(new V3(p.x, 0.7, p.z), 1.6, 1.4);
+  fireball(new V3(p.x, 0.8 + Y(p.x, p.z), p.z), BARREL_RADIUS * 0.8);
+  PFX.metal(new V3(p.x, 0.2 + Y(p.x, p.z), p.z), [0xc0392b, 0xf5c518, 0x333333, 0xa02a20], 50);
+  PFX.blast(new V3(p.x, 0.7 + Y(p.x, p.z), p.z), 1.6, 1.4);
   scorch(p.x, p.z);
   starBurst(c, 0xffb050, 30, 2.4, 0.45);
-  ringPop(new V3(p.x, 0.1, p.z), 0xff8040, BARREL_RADIUS, 0.45, new V3(0, 1, 0));
-  comicPop(new V3(p.x, 1.2, p.z), '#ffe14d', 'BOUM !');
+  ringPop(new V3(p.x, 0.1 + Y(p.x, p.z), p.z), 0xff8040, BARREL_RADIUS, 0.45, new V3(0, 1, 0));
+  comicPop(new V3(p.x, 1.2 + Y(p.x, p.z), p.z), '#ffe14d', 'BOUM !');
   sfx.boom(1.2, c);
   if (renderer.xr.isPresenting) { haptic('left', 1, 250); haptic('right', 1, 250); }
   alertRoom(p.x, p.z);
@@ -4424,13 +4642,14 @@ function updateGrenades() {
           g.v.reflect(_n).multiplyScalar(0.4);
         } else g.p.addScaledVector(_step, len);
       }
-      if (g.p.y < 0.05) { g.p.y = 0.05; g.v.y = Math.abs(g.v.y) * 0.3; g.v.x *= 0.6; g.v.z *= 0.6; if (g.v.lengthSq() < 0.05) g.rest = true; }
+      const gy = Y(g.p.x, g.p.z) + 0.05;
+      if (g.p.y < gy) { g.p.y = gy; g.v.y = Math.abs(g.v.y) * 0.3; g.v.x *= 0.6; g.v.z *= 0.6; if (g.v.lengthSq() < 0.05) g.rest = true; }
     }
     g.mesh.position.copy(g.p);
     if (g.t >= FLASH_FUSE) {
-      _tmp.copy(g.p).setY(Math.max(g.p.y, 0.25));
+      _tmp.copy(g.p).setY(Math.max(g.p.y, Y(g.p.x, g.p.z) + 0.25));
       for (const e of liveEnemies()) {
-        _eye.set(e.x, 1.68, e.z);
+        _eye.set(e.x, 1.68 + Y(e.x, e.z), e.z);
         if (_eye.distanceTo(_tmp) < FLASH_RADIUS && hasLOS(_tmp, _eye)) {
           e.stun = STUN; e.target = null; e.seen = 0; e.eyes.material.color.setHex(0xffffff);
         }
@@ -4501,7 +4720,7 @@ function updateAI(a) {
     const free = a.k >= a.pts.length;     // plan terminé : l'agent surveille tout autour de lui
     // hors du champ de vision, sauf si cet ennemi est en train de le viser (il l'entend, se retourne)
     if (!free && !(e.target === a && e.seen > 0.25) && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
-    if (!hasLOS(a.head, _eye.set(e.x, 1.3, e.z))) continue;
+    if (!hasLOS(a.head, _eye.set(e.x, 1.3 + Y(e.x, e.z), e.z))) continue;
     best = e; bestD = dist;
   }
   if (best) {
@@ -4526,7 +4745,7 @@ function updateAI(a) {
     const dx = m.x - a.x, dz = m.z - a.z, dist = Math.hypot(dx, dz);
     if (dist > 4.5 || dist >= mineD) continue;
     if (dist > 3 && (dx * fwdX + dz * fwdZ) / dist < AI_FOV_COS) continue;
-    if (!hasLOS(a.head, _eye.set(m.x, 0.12, m.z))) continue;
+    if (!hasLOS(a.head, _eye.set(m.x, 0.12 + Y(m.x, m.z), m.z))) continue;
     mine = m; mineD = dist;
   }
   if (mine) {
@@ -4597,7 +4816,7 @@ function updateEnemies() {
       if (d < 0.05) { if (e.route && e.ri < e.route.length - 1) e.ri++; else e.rushing = false; }
       else { const s = Math.min(d, 3.2 * DT); e.x += (dx / d) * s; e.z += (dz / d) * s; e.yaw = Math.atan2(-dx, -dz); }
       if (e.door && !e.door.open && Math.hypot(e.x - e.door.x, e.z - e.door.z) < 1.2) { e.door.locked = false; if (e.door.lockMesh) e.door.lockMesh.visible = false; openDoor(e.door); }
-      e.g.position.set(e.x, 0, e.z);
+      e.g.position.set(e.x, 0 + Y(e.x, e.z), e.z);
     } else if (e.pts && e.alertTick === null && !(e.susp > 0)) {
       e.ptime += DT;
       [e.x, e.z, e.yaw] = patrolPos(e, e.ptime);
@@ -4630,7 +4849,7 @@ function updateEnemies() {
       }
       if (e.susp >= 1.1) alertEnemy(e, e.heard[0], e.heard[1]);
     }
-    _eye.set(e.x, 1.68, e.z);
+    _eye.set(e.x, 1.68 + Y(e.x, e.z), e.z);
     const fwdX = -Math.sin(e.yaw), fwdZ = -Math.cos(e.yaw);
     let best = null, bestD = Infinity;
     const cands = firstFreeTick !== null && !L.safeHostages ? actors.concat(HS().filter((h) => h.freed && h.alive && !h.safe)) : actors;
@@ -4676,7 +4895,7 @@ function updateEnemies() {
     }
     if (e.seen >= e.need && e.cooldown <= 0 && Math.abs(diff) < 0.35) {
       e.cooldown = ENEMY_COOLDOWN;
-      const muzzle = new V3(e.x, 1.43, e.z).add(new V3(0.05, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
+      const muzzle = new V3(e.x, 1.43 + Y(e.x, e.z), e.z).add(new V3(0.05, 0, -0.45).applyAxisAngle(new V3(0, 1, 0), e.yaw));
       const aimAt = new V3(best.head.x, best.head.y - 0.35, best.head.z);
       spawnBullet(muzzle, aimAt.sub(muzzle).normalize(), BULLET_ENEMY, 'enemy', e, 0xff3355);
       e.shots = (e.shots || 0) + 1;     // l'éclair est dessiné au bout du vrai canon (voir la boucle d'affichage)
@@ -4724,10 +4943,10 @@ function wander(e) {
   e.x += (dx / d) * st; e.z += (dz / d) * st;
   const want = Math.atan2(-dx, -dz);
   e.yaw += Math.max(-3 * DT, Math.min(3 * DT, Math.atan2(Math.sin(want - e.yaw), Math.cos(want - e.yaw))));
-  e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.yaw;
+  e.g.position.set(e.x, 0 + Y(e.x, e.z), e.z); e.g.rotation.y = e.yaw;
   e.walking = true;
 }
-function openDoor(d) { d.open = true; applyLook(); sfx.door(new V3(d.x, 1, d.z)); }
+function openDoor(d) { d.open = true; applyLook(); sfx.door(new V3(d.x, 1 + Y(d.x, d.z), d.z)); }
 const playing = () => state === 'running' || state === 'replay';
 function simStep() {
   tick++;
@@ -4759,13 +4978,14 @@ function simStep() {
   updateHostageEscort();
   if (!playing()) return;
   updateEnemies();
+  updatePickups();
   if (!playing()) return;
   for (const h of HS()) {
     const guard = h.guard;
     if (!guard || !playing() || L.safeHostages) continue;
-    if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && h.alive && !h.freed && (tick - guard.alertTick) * DT >= L.exec) {
-      tracer(new V3(guard.x, 1.3, guard.z), new V3(h.pos.x, 0.9, h.pos.z), 0xff3b3b);
-      sfx.enemyShot(new V3(guard.x, 1.4, guard.z));
+    if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && h.alive && !h.freed && (tick - guard.alertTick) * DT >= L.exec + timeBank) {
+      tracer(new V3(guard.x, 1.3 + Y(guard.x, guard.z), guard.z), new V3(h.pos.x, 0.9 + Y(h.pos.x, h.pos.z), h.pos.z), 0xff3b3b);
+      sfx.enemyShot(new V3(guard.x, 1.4 + Y(guard.x, guard.z), guard.z));
       guard.shots = (guard.shots || 0) + 1;
       killHostage(h, 'Un garde a exécuté son otage : l’assaut a été trop lent.');
     }
@@ -4856,6 +5076,12 @@ const mouseNDC = new THREE.Vector2(9, 9);
 const _ray = new THREE.Raycaster();
 function groundPoint(origin, dir) {
   if (dir.y > -1e-3) return null;
+  // étages : on vise d'abord la dalle la plus haute sous le pointeur
+  const lv = [...new Set((L.heights || []).map((p) => p.h))].sort((a, b) => b - a);
+  for (const h of lv) {
+    const p = origin.clone().addScaledVector(dir, (h - origin.y) / dir.y);
+    if (Math.abs(Y(p.x, p.z) - h) < 0.05) return p;
+  }
   const t = -origin.y / dir.y;
   return origin.clone().addScaledVector(dir, t);
 }
@@ -5187,7 +5413,7 @@ function hostageDanger() {
   for (const h of HS()) {
     const g = h.guard;
     if (L.safeHostages || !g || g.alertTick === null || !g.alive || !h.alive || h.freed) continue;
-    const l = L.exec - (tick - g.alertTick) * DT;
+    const l = L.exec + timeBank - (tick - g.alertTick) * DT;
     if (l < left) { left = l; best = g; }
   }
   return best ? [best, Math.max(0, left)] : null;
@@ -5365,6 +5591,12 @@ renderer.setAnimationLoop(() => {
     g.model.rotation.x = g.recoil * 0.25;
     g.model.rotation.z = g.reloadT > 0 ? Math.sin((g.reloadT / reloadTime()) * Math.PI) * (g.hand === 'left' ? -0.9 : 0.9) : 0;
   }
+  for (const q of pickups) { q.g.rotation.y += dt * 2.2; q.core.position.y = Math.sin(q.t * 3 + q.k) * 0.04; q.t += playing() ? 0 : dt; }
+  if ((state === 'running' || state === 'ended') && liveActor && (L.heights || L.stairs)) {
+    // étages : le joueur monte et descend avec le sol (dalle, escalier)
+    const hh = camera.getWorldPosition(_h0), ty = Y(hh.x, hh.z);
+    rig.position.y += (ty - rig.position.y) * Math.min(1, dt * 12);
+  }
   if (playing()) {
     acc += dt;
     let n = 0;
@@ -5413,7 +5645,7 @@ renderer.setAnimationLoop(() => {
   for (const hostage of HS()) if (hostage.ch && hostage.alive) {
     if (hostage.freed && L.exit) {
       // exfiltration : position interpolée, il se tourne et marche
-      hostage.g.position.set(hostage.px + (hostage.pos.x - hostage.px) * renderAlpha, 0, hostage.pz + (hostage.pos.z - hostage.pz) * renderAlpha);
+      { const hx = hostage.px + (hostage.pos.x - hostage.px) * renderAlpha, hz = hostage.pz + (hostage.pos.z - hostage.pz) * renderAlpha; hostage.g.position.set(hx, Y(hx, hz), hz); }
       let dy = hostage.yaw - hostage.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       hostage.g.rotation.y += dy * Math.min(1, dt * 10);
       const hv = Math.hypot(hostage.pos.x - hostage.px, hostage.pos.z - hostage.pz) / DT;
