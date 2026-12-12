@@ -1368,8 +1368,8 @@ function setSolid(mesh, solid, solidColor) {
   m.needsUpdate = true;
 }
 // ---- murs destructibles : chaque mur est un ou plusieurs blocs ; à force d'impacts au même endroit
-// (grille de 50 cm), le bloc est découpé autour d'un trou : on voit et on tire au travers
-const HOLE = 0.5, HOLE_HITS = 5;
+// (grille de 30 cm), le bloc est découpé autour d'un trou : on voit et on tire au travers
+const HOLE = 0.3, HOLE_HITS = 2;
 function addWallPiece(cx, cz, sx, sz, y0, y1, low) {
   const h = y1 - y0;
   const m = holo(new THREE.BoxGeometry(sx, h, sz), low ? 0x7dd3fc : CYAN, low ? 0.1 : 0.06);
@@ -1422,7 +1422,7 @@ function damageWall(p, at, normal) {
   applyLook();
   // gravats
   const c = new V3(alongX ? start + (a0 + a1) / 2 : p.cx, (b0 + b1) / 2, alongX ? p.cz : start + (a0 + a1) / 2);
-  PFX.wood(c, normal.clone().negate(), 22, [0x0b2433, 0x123a4f, 0x8f949b, 0xcfcbc4], 0xcfcbc4, 0.25);
+  PFX.rubble(c, normal, [0x0b2433, 0x123a4f, 0x8f949b, 0xcfcbc4, 0x22d3ee]);
   PFX.wallHit(c, normal); PFX.wallHit(c, normal.clone().negate());
   comicPop(c, '#bdf4ff', 'CRAC !');
   sfx.crash(c);
