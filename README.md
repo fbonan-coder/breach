@@ -105,3 +105,21 @@ Pas de grands couloirs : les pièces donnent les unes sur les autres, et dans un
 - 24 · Le yacht (trois agents, exfiltration par la plateforme arrière) : pont arrière avec bastingage, salon, salle à manger, cuisine, cabine, passerelle, sur l’eau.
 
 Nouveautés : un revêtement de sol par pièce (parquet, carrelage, damier, moquette, béton, tôle, tomettes, marbre, lino, caoutchouc, teck…), des fenêtres vitrées (on voit et on tire au travers, la vitre éclate, on ne passe pas), et 21 nouveaux meubles destructibles : fauteuil, télé, frigo, cuisinière, billard, piano, baignoire, lavabo, établi, rayonnage, distributeur, banc, tonneau, machine, comptoir, tabouret, casiers, transat, tapis de course, tableau blanc.
+
+## Caissettes, argent et boutique
+
+Chaque niveau cache des caissettes dorées (de 1 à 8, le long des murs, toujours aux mêmes endroits pour un niveau donné). Une balle suffit à les casser :
+- si un garde compte avant d’exécuter un otage : +6 s sur son compte à rebours ;
+- sinon, si l’agent qui l’a cassée est blessé : +1 vie ;
+- sinon : de 10 à 30 €.
+
+L’argent des caissettes et la prime de mission (40 € + 10 € par numéro de niveau, si l’otage est ramené) s’ajoutent à votre solde quand vous jouez un agent. Le solde et vos achats sont gardés dans le navigateur.
+
+La boutique (bouton à côté de « Observer seulement ») vend :
+- armes : revolvers (balles très rapides), pistolets-mitrailleurs (rafale gâchette maintenue), fusils à pompe (6 plombs), pistolets laser ;
+- équipement : gilet pare-balles (4 vies), chargeurs étendus (+50 %), grenade flash en plus ;
+- tenues pour toute l’équipe : commando de nuit, camouflage, arctique, costume trois-pièces, néon, plaqué or.
+
+## Partout : ramener l’otage
+
+Dans tous les niveaux, l’otage libéré doit être ramené à la zone d’extraction (sans zone prévue, c’est là où le premier agent est entré). L’alarme se déclenche à la libération.

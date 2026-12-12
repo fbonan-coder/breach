@@ -43,6 +43,40 @@ const FOV_COS = Math.cos(THREE.MathUtils.degToRad(60));
 const MOVE_SPEED = 2.4;
 const DOOR_RADIUS = 0.75;
 const MAG = 8, RELOAD_TIME = 1.2, FLASHES = 1;
+// ---- boutique : armes, équipement, tenues ; l'argent se gagne en cassant les caissettes et en réussissant les missions
+const WEAPONS = {
+  pistolets: { name: 'Pistolets', desc: '8 balles, tir coup par coup', price: 0, mag: 8, reload: 1.2, speed: 38, pellets: 1 },
+  revolvers: { name: 'Revolvers', desc: '6 balles très rapides, rechargement lent', price: 150, mag: 6, reload: 1.6, speed: 70, pellets: 1, color: 0xffd28a },
+  rafale: { name: 'Pistolets-mitrailleurs', desc: '16 balles, gâchette maintenue : rafale', price: 250, mag: 16, reload: 1.5, speed: 38, pellets: 1, auto: 8 },
+  pompe: { name: 'Fusils à pompe', desc: '4 cartouches, 6 plombs dispersés', price: 350, mag: 4, reload: 1.7, speed: 32, pellets: 6, spread: 0.075 },
+  laser: { name: 'Pistolets laser', desc: '12 tirs quasi instantanés', price: 450, mag: 12, reload: 1.2, speed: 120, pellets: 1, color: 0x22d3ee },
+};
+const GEAR = {
+  gilet: { name: 'Gilet pare-balles', desc: 'encaisse une balle de plus (4 vies)', price: 200 },
+  chargeurs: { name: 'Chargeurs étendus', desc: '+50 % de munitions par chargeur', price: 150 },
+  flash: { name: 'Grenade flash en plus', desc: 'deux flashs par mission', price: 100 },
+};
+const OUTFITS = {
+  standard: { name: 'Tenue d’intervention', price: 0, c: null },
+  nuit: { name: 'Commando de nuit', price: 80, c: [0x141519, 0x24272d] },
+  camo: { name: 'Camouflage', price: 120, c: [0x3b4a2a, 0x6b6a3a] },
+  arctique: { name: 'Arctique', price: 120, c: [0xc8cfd8, 0x8fa8bc] },
+  costume: { name: 'Costume trois-pièces', price: 180, c: [0x1c2230, 0xe8e4da] },
+  neon: { name: 'Néon', price: 220, c: [0x101018, 0xff2fd0] },
+  or: { name: 'Plaqué or', price: 500, c: [0x6a5420, 0xd4a83a] },
+};
+const SAVE = (() => {
+  const d = { money: 0, owned: ['pistolets', 'standard'], weapon: 'pistolets', outfit: 'standard', gear: {} };
+  try { const j = JSON.parse(localStorage.getItem('breach_save') || 'null'); if (j) Object.assign(d, j); } catch (_) { /* stockage indisponible */ }
+  return d;
+})();
+function saveGame() { try { localStorage.setItem('breach_save', JSON.stringify(SAVE)); } catch (_) { /* stockage indisponible */ } }
+const gearNow = () => ({ weapon: SAVE.weapon, gilet: !!SAVE.gear.gilet, chargeurs: !!SAVE.gear.chargeurs, flash: !!SAVE.gear.flash });
+let runGear = gearNow();
+const W_ = () => WEAPONS[runGear.weapon] || WEAPONS.pistolets;
+const magSize = () => Math.ceil(W_().mag * (runGear.chargeurs ? 1.5 : 1));
+const reloadTime = () => W_().reload;
+const maxHpLive = () => (runGear.gilet ? 4 : 3);
 const FLASH_FUSE = 1.0, FLASH_RADIUS = 7, STUN = 3.5;
 const AI_REACT = 0.35, AI_COOLDOWN = 0.3, AI_SPEED = 2.0, AI_FOV_COS = Math.cos(THREE.MathUtils.degToRad(75));
 const PLAN_SCALE = 14;             // en VR, la maquette est vue 14 fois plus petite
@@ -1143,9 +1177,10 @@ const LEVELS = [
     ],
   },
   { // 19 — la villa (seul)
-    name: 'Niveau 19 · La villa', short: 'Seul : une maison, sept pièces, une baie vitrée',
+    name: 'Niveau 19 · La villa', short: 'Seul : une maison, sept pièces ; ramener l’otage dehors',
     agents: 1, react: 0.95, surprise: 1.4, exec: 12,
     bounds: [-8, 8, -6, 6],
+    exit: { x: -4.5, z: 7.8, r: 1.3 },
     rooms: [
       { x0: -8, x1: -1, z0: 0, z1: 6, name: 'le salon', floor: 'parquet' },
       { x0: -1, x1: 4, z0: 0, z1: 6, name: 'la cuisine', floor: 'tomettes' },
@@ -1189,6 +1224,8 @@ const LEVELS = [
       { x: 5.2, z: -3.8, face: [4, -2] },
       { path: [[-6, 2.2], [2.5, 2.2]], speed: 0.8 },
       { reinf: true },
+      { wave: true, after: 3.0, door: 1, from: [10, 3], route: [[8.6, 3], [6.4, 2.6]] },
+      { wave: true, after: 6.5, door: 0, from: [-4.5, 8.6], route: [[-4.5, 6.6], [-6.2, 4.2]] },
     ],
     hostage: [-7.3, -1.2],
     spots: [[-7.3, -1.2, -6.4, -1.6], [-1.8, -2.6, -1.0, -1.8], [3.3, -4.6, 2.9, -3.4], [7.3, -3.8, 6.6, -3.0]],
@@ -1211,9 +1248,10 @@ const LEVELS = [
     ]],
   },
   { // 20 — le club de jazz (binôme)
-    name: 'Niveau 20 · Le club de jazz', short: 'Deux agents : scène, bar, billard, cave et loges',
+    name: 'Niveau 20 · Le club de jazz', short: 'Deux agents : scène, bar, billard, cave, loges ; ramener l’otage',
     agents: 2, react: 0.9, surprise: 1.35, exec: 12,
     bounds: [-10, 10, -7, 7],
+    exit: { x: -11.8, z: -3, r: 1.3 },
     rooms: [
       { x0: -10, x1: 2, z0: -7, z1: 1, name: 'la salle de concert', floor: 'parquet' },
       { x0: 2, x1: 10, z0: -7, z1: -1, name: 'le bar', floor: 'damier' },
@@ -1256,6 +1294,9 @@ const LEVELS = [
       { x: -2.5, z: 4.6, face: [-1, 1] },
       { path: [[-8, -0.3], [0.5, -0.3]], speed: 0.9 },
       { reinf: true }, { reinf: true },
+      { wave: true, after: 2.5, door: 1, from: [6, -9], route: [[6, -7.6], [8.6, -5.2]] },
+      { wave: true, after: 3.0, door: 2, from: [12, 3], route: [[10.6, 3], [8.6, 2.0]] },
+      { wave: true, after: 7.0, door: 0, from: [-12, -3], route: [[-10.6, -3], [-8.4, -4.6]] },
     ],
     hostage: [-5, 6.2],
     spots: [[-5.0, 6.2, -5.6, 5.4], [0.8, 6.2, 0.2, 5.4], [9.0, 6.2, 8.3, 5.6], [9.0, -6.2, 8.3, -5.6], [-9.0, -6.0, -8.2, -5.4]],
@@ -1351,10 +1392,11 @@ const LEVELS = [
     ],
   },
   { // 22 — le spa (seul, deux otages)
-    name: 'Niveau 22 · Le spa', short: 'Seul : piscine, hammam, salle de sport ; deux otages',
+    name: 'Niveau 22 · Le spa', short: 'Seul : piscine, hammam, salle de sport ; ramener les deux otages',
     agents: 1, react: 0.95, surprise: 1.4, exec: 14,
     nHostages: 2,
     bounds: [-8, 8, -7, 7],
+    exit: { x: 0, z: 8.8, r: 1.3 },
     rooms: [
       { x0: -8, x1: 1, z0: -7, z1: 2, name: 'la piscine', floor: 'bleu' },
       { x0: 1, x1: 4, z0: -7, z1: -2, name: 'le hammam', floor: 'marbre' },
@@ -1403,6 +1445,8 @@ const LEVELS = [
       { x: 5.0, z: -3.4, face: [6, -2] },
       { path: [[0.1, -6.2], [0.1, -1.6]], speed: 0.7 },
       { reinf: true },
+      { wave: true, after: 3.0, door: 1, from: [10, 0], route: [[8.6, 0], [6.6, 0.8]] },
+      { wave: true, after: 7.0, door: 0, from: [0, 9], route: [[0, 7.6], [1.8, 5.8]] },
     ],
     hostage: [7.4, -6.4],
     spots: [[7.4, -6.4, 6.6, -5.8], [-7.4, 6.4, -6.6, 5.8], [3.4, -6.4, 2.6, -5.8], [7.4, 6.4, 6.6, 5.8], [-7.4, -6.4, -6.6, -5.8]],
@@ -1575,6 +1619,12 @@ const LEVELS = [
     ],
   },
 ];
+// partout : l'otage libéré doit être ramené dehors ; sans zone prévue, on sort par où le premier agent est entré
+for (const lv of LEVELS) if (!lv.exit) {
+  lv.exit = { x: lv.spawns[0][0], z: lv.spawns[0][1], r: 1.3 };
+  const p = lv.plans[0];                // plan d'exemple : retour par le même chemin
+  lv.plans[0] = p.concat(p.slice(0, -1).reverse().map((w) => wp(w.x, w.z)), [wp(lv.spawns[0][0], lv.spawns[0][1])]);
+}
 let levelIdx = 0, L = LEVELS[0];
 const team = () => AGENTS.slice(0, L.agents);
 
@@ -2025,7 +2075,7 @@ function buildLevelGeometry() {
     return { x, z, i, g, led, alive: true, mine: true };
   });
   // décor destructible : caisses (3 balles) et barils explosifs (1 balle)
-  props = (L.props || []).concat(L.furniture || []).map((d) => {
+  props = (L.props || []).concat(L.furniture || [], lootSpots()).map((d) => {
     let mesh;
     const F = FURNITURE[d.type];
     if (F) {
@@ -2038,6 +2088,18 @@ function buildLevelGeometry() {
       g.rotation.y = q * Math.PI / 2; g.position.y = -F.h / 2;
       mesh.add(g);
       const prop = { ...d, F, mesh, maxHp: F.hp, hp: 0, alive: true, box: { minX: d.x - sw / 2, maxX: d.x + sw / 2, minZ: d.z - sd / 2, maxZ: d.z + sd / 2 } };
+      mesh.userData.prop = prop;
+      levelGroup.add(mesh);
+      return prop;
+    }
+    if (d.type === 'butin') {
+      // caissette à casser : argent, vie, ou temps quand un garde compte avant d'exécuter l'otage
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), fmat(0xa8743e));
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x4a2f18 })));
+      for (const y of [-0.08, 0.08]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.352, 0.035, 0.352), fmat(0xe0b040)); b.position.y = y; mesh.add(b); }
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.1), fmat(0xffe14d)); lid.position.y = 0.156; mesh.add(lid);
+      mesh.position.set(d.x, 0.15, d.z); mesh.rotation.y = d.r || 0;
+      const prop = { ...d, mesh, maxHp: 1, hp: 0, alive: true, box: { minX: d.x - 0.17, maxX: d.x + 0.17, minZ: d.z - 0.17, maxZ: d.z + 0.17 } };
       mesh.userData.prop = prop;
       levelGroup.add(mesh);
       return prop;
@@ -2275,8 +2337,8 @@ playerGunL.add(laserL, aimDotL);
 camera.add(playerGunL); playerGunL.position.set(-0.16, -0.16, -0.32);
 // état des deux armes
 const guns = {
-  R: { root: playerGun, model: gunModel, laser, dot: aimDot, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'right' },
-  L: { root: playerGunL, model: gunModelL, laser: laserL, dot: aimDotL, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'left' },
+  R: { root: playerGun, model: gunModel, laser, dot: aimDot, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'right', held: false, autoT: 0 },
+  L: { root: playerGunL, model: gunModelL, laser: laserL, dot: aimDotL, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'left', held: false, autoT: 0 },
 };
 const _lo = new V3(), _ld = new V3(), _lq = new THREE.Quaternion();
 // grenade tenue en main gauche (VR)
@@ -2297,6 +2359,7 @@ const charsLoading = (async () => {
   for (const g of [h, m, o]) buildGaits(g);
   for (const g of [h, m]) deriveClips(g);
   charsReady = true;
+  applyOutfit();
 })();
 // ---- démarche procédurale : les animations du GLB ne bougeaient que les cuisses (pas de genoux,
 // pas de bassin, pas de pieds). On fabrique des cycles complets à partir de la pose de repos :
@@ -2418,6 +2481,17 @@ const TOON_RAMP = (() => {
 })();
 // matière mate des personnages, avec une courbe douce façon rendu Blender (« Filmic ») :
 // un peu plus clair, un peu moins saturé, hautes lumières adoucies
+// tenue achetée : on recolore les matières partagées du modèle « héros » (tous les agents la portent)
+function applyOutfit() {
+  if (!CHARS.heros) return;
+  const o = OUTFITS[SAVE.outfit] || OUTFITS.standard;
+  CHARS.heros.gltf.scene.traverse((m) => {
+    if (!m.isMesh || !m.material || !/^(charcoal|teal)$/.test(m.material.name)) return;
+    const mat = m.material;
+    if (!mat.userData.c0) mat.userData.c0 = mat.color.clone();
+    if (o.c) mat.color.setHex(o.c[mat.name === 'charcoal' ? 0 : 1]); else mat.color.copy(mat.userData.c0);
+  });
+}
 function softMat(color, map = null, vertexColors = false) {
   const m = new THREE.MeshLambertMaterial({ color, map, vertexColors });
   m.onBeforeCompile = (sh) => {
@@ -3406,6 +3480,34 @@ function drawPanel() {
   g.clearRect(0, 0, W, panelCanvas.height);
   g.fillStyle = 'rgba(2,8,18,0.92)'; g.beginPath(); g.roundRect(0, 0, W, panelCanvas.height, 30); g.fill();
   g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
+  if (panelPage === 'shop') {
+    g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
+    g.fillText('BOUTIQUE', 36, 70);
+    g.fillStyle = '#ffe14d'; g.font = 'bold 40px system-ui'; g.textAlign = 'right'; g.fillText(`${SAVE.money} €`, W - 36, 70); g.textAlign = 'left';
+    g.fillStyle = '#8fb3c4'; g.font = '22px system-ui';
+    g.fillText('Cassez les caissettes dorées et réussissez les missions pour gagner de l’argent.', 36, 106, W - 72);
+    let y = 124;
+    const row = (label, desc, state, action, price) => {
+      g.fillStyle = state === 'on' ? 'rgba(74,222,128,0.10)' : 'rgba(255,255,255,0.03)';
+      g.beginPath(); g.roundRect(24, y, W - 48, 58, 12); g.fill();
+      g.fillStyle = '#e6f7ff'; g.font = 'bold 25px system-ui'; g.fillText(label, 40, y + 26, 470);
+      g.fillStyle = '#8fb3c4'; g.font = '19px system-ui'; g.fillText(desc, 40, y + 49, 470);
+      const txt = state === 'on' ? '● Équipé' : state === 'own' ? 'Équiper' : `Acheter ${price} €`;
+      const can = state !== 'buy' || SAVE.money >= price;
+      btn(W - 270, y + 7, 222, 44, txt, action, { stroke: state === 'on' ? '#4ade80' : can ? '#ffe14d' : '#64748b', color: can ? '#fff8d8' : '#64748b', on: state === 'on', font: 'bold 22px system-ui' });
+      y += 64;
+    };
+    const head = (t) => { g.fillStyle = '#67e8f9'; g.font = 'bold 26px system-ui'; g.fillText(t, 36, y + 30); y += 42; };
+    head('ARMES (l’agent que vous jouez)');
+    for (const [id, w] of Object.entries(WEAPONS)) row(w.name, w.desc, SAVE.weapon === id ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:w:${id}`, w.price);
+    head('ÉQUIPEMENT');
+    for (const [id, it] of Object.entries(GEAR)) row(it.name, it.desc, SAVE.gear[id] ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:g:${id}`, it.price);
+    head('TENUES (toute l’équipe)');
+    for (const [id, o] of Object.entries(OUTFITS)) row(o.name, o.c ? 'couleurs de la veste et du pantalon' : 'la tenue d’origine', SAVE.outfit === id ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:o:${id}`, o.price);
+    btn(24, panelCanvas.height - 84, W - 48, 64, '← Retour au plan', 'back', { stroke: '#94a3b8', font: 'bold 28px system-ui' });
+    panelTex.needsUpdate = true;
+    return;
+  }
   g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
   g.fillText(`PLAN D’ASSAUT — ${L.name}`, 36, 70, W - 72);
   // sélecteur de niveau : deux rangées de boutons
@@ -3438,10 +3540,25 @@ function drawPanel() {
     btn(W - 176, y + 24, 128, 50, 'Effacer', `clear:${i}`, { stroke: '#64748b', font: '24px system-ui' });
     y += H + 16;
   });
-  btn(24, y, W - 48, 64, playAs === 3 ? '● Observer seulement (personne n’est joué)' : 'Observer seulement (personne n’est joué)', 'play:3', { stroke: '#94a3b8', on: playAs === 3, font: '26px system-ui' });
+  btn(24, y, (W - 48) * 0.56, 64, playAs === 3 ? '● Observer seulement' : 'Observer seulement', 'play:3', { stroke: '#94a3b8', on: playAs === 3, font: '26px system-ui' });
+  btn(24 + (W - 48) * 0.58, y, (W - 48) * 0.42, 64, `🛒 Boutique · ${SAVE.money} €`, 'shop', { stroke: '#ffe14d', color: '#fff8d8', font: 'bold 26px system-ui' });
   y += 80;
   btn(24, y, W - 48, 96, playAs === 3 ? '▶ LANCER (en observateur)' : `▶ LANCER — vous jouez ${AGENTS[playAs].name}`, 'launch', { fill: 'rgba(74,222,128,0.18)', stroke: '#4ade80', color: '#eafff0', font: 'bold 36px system-ui' });
   panelTex.needsUpdate = true;
+}
+let panelPage = 'plan';
+function shopBuy(kind, id) {
+  const item = kind === 'w' ? WEAPONS[id] : kind === 'g' ? GEAR[id] : OUTFITS[id];
+  if (!item) return;
+  const bought = !SAVE.owned.includes(id);
+  if (bought) {
+    if (SAVE.money < item.price) { sfx.fail(); return; }
+    SAVE.money -= item.price; SAVE.owned.push(id); sfx.win();
+  } else sfx.clip();
+  if (kind === 'w') SAVE.weapon = id;
+  else if (kind === 'g') SAVE.gear[id] = bought ? true : !SAVE.gear[id];
+  else { SAVE.outfit = id; applyOutfit(); }
+  saveGame();
 }
 function panelAction(action) {
   if (!action) return;
@@ -3451,6 +3568,9 @@ function panelAction(action) {
   else if (k === 'clear') { selected = +v; planClear(); }
   else if (k === 'launch') act('launch');
   else if (k === 'level') loadLevel(+v);
+  else if (k === 'shop') panelPage = 'shop';
+  else if (k === 'back') panelPage = 'plan';
+  else if (k === 'buy') shopBuy(v, action.split(':')[2]);
   panelDirty = true;
 }
 function panelHit(px, py) {
@@ -3506,7 +3626,7 @@ function loadLevel(n) {
 
 // ---------------------------------------------------------------- état du jeu
 let state = 'intro';    // intro | plan | running | ended | replay | replayEnd
-let actors = [], liveActor = null, liveRec = null, lastRun = null;
+let actors = [], liveActor = null, liveRec = null, lastRun = null, curRun = null, runMoney = 0;
 let goCount = 0, tick = 0, alertTick = null, endInfo = null, replayGo = [];
 let shotQueued = false, throwQueued = null, pendingShots = [];
 let mines = [], charges = [], chargeQueued = null, freeQueued = false, exitZone = null;
@@ -3663,7 +3783,7 @@ function enterPlan() {
 function launch() {
   const seed = (Math.random() * 1e9) | 0;
   spectator = playAs > 2;
-  lastRun = { plans: clonePlans(), live: spectator ? null : playAs, seed, rec: null };
+  lastRun = { plans: clonePlans(), live: spectator ? null : playAs, seed, rec: null, gear: gearNow() };
   startSim(lastRun, false);
   if (!spectator) renderer.domElement.requestPointerLock && !renderer.xr.isPresenting && renderer.domElement.requestPointerLock();
   sfx.go();
@@ -3686,8 +3806,11 @@ function startSim(run, isReplay) {
     } else actors.push(makeAI(i, run.plans));
   });
   replayGo = isReplay && run.rec ? run.rec.goTicks : [];
-  for (const g of Object.values(guns)) { g.ammo = MAG; g.reloadT = 0; g.queued = false; }
-  flashes = FLASHES; heldFlash.visible = false;
+  runGear = run.gear || gearNow();
+  for (const a of actors) if (a.i === run.live) a.hp = runGear.gilet ? 4 : 3;
+  for (const g of Object.values(guns)) { g.ammo = magSize(); g.reloadT = 0; g.queued = false; }
+  flashes = FLASHES + (runGear.flash ? 1 : 0); heldFlash.visible = false;
+  runMoney = 0; curRun = run;
   if (liveActor) { const ag = AGENTS[run.live]; placeRig(ag.spawn[0], ag.spawn[1], ag.yaw); }
   else { const [x0, x1, , z1] = L.bounds, k = Math.max((x1 - x0) / 16, 0.6); placeRig((x0 + x1) / 2, z1 + 8 * k, 0, 8 * k, -0.62); }
   state = isReplay ? 'replay' : 'running';
@@ -3700,6 +3823,14 @@ function endRun(kind, msg) {
   if (state !== 'running') return;
   state = 'ended';
   endInfo = { kind, msg };
+  // gains : caissettes cassées + prime de mission (seulement si vous jouiez un agent)
+  if (liveActor) {
+    const prime = kind === 'win' ? 40 + 10 * levelIdx : 0, gain = runMoney + prime;
+    if (gain) {
+      SAVE.money += gain; saveGame();
+      endInfo.msg = `${msg}  —  +${gain} € (${runMoney ? 'caissettes ' + runMoney + ' €' : ''}${runMoney && prime ? ', ' : ''}${prime ? 'prime ' + prime + ' €' : ''}) · solde ${SAVE.money} €`;
+    }
+  }
   if (document.pointerLockElement) document.exitPointerLock();
   kind === 'win' ? sfx.win() : sfx.fail();
 }
@@ -4041,11 +4172,19 @@ function fire(a, side = 'R', silent = false) {
   const gp = side === 'L' ? a.gun2 : a.gun, gq = side === 'L' ? a.gq2 : a.gq;
   if (a.aimHead) { _o.copy(a.head); _d.set(0, 0, -1).applyQuaternion(a.hq); }
   else { _o.copy(gp); _d.set(0, 0, -1).applyQuaternion(gq); }
-  const bl = spawnBullet(_o.clone().addScaledVector(_d, 0.25), _d, BULLET_AGENT, 'agent', a, AGENTS[a.i].color);
+  // l'arme achetée ne sert qu'à l'agent que vous incarnez (et à sa rediffusion)
+  const W = curRun && a.i === curRun.live ? W_() : WEAPONS.pistolets;
+  const r = mulberry32(tick * 131 + a.i * 7 + (side === 'L' ? 3 : 1));
+  let bl = null;
+  for (let k = 0; k < W.pellets; k++) {
+    const dd = _d.clone();
+    if (W.spread) { dd.x += (r() - 0.5) * 2 * W.spread; dd.y += (r() - 0.5) * 2 * W.spread; dd.z += (r() - 0.5) * 2 * W.spread; dd.normalize(); }
+    bl = spawnBullet(_o.clone().addScaledVector(dd, 0.25), dd, W.speed, 'agent', a, W.color || AGENTS[a.i].color);
+    if (silent) bl.silent = true;
+  }
   _md.set(0, 0, -1).applyQuaternion(gq);
   if (silent) {
     // tir étouffé : pas d'éclair, un filet de fumée, un « pfft », et personne n'est alerté par le coup de feu
-    bl.silent = true;
     PFX.muzzleSilent(_tmp.copy(gp).addScaledVector(_md, 0.42), _md);
     sfx.silentShot(gp.clone(), a.isLive);
     return;
@@ -4134,7 +4273,7 @@ function updateBullets() {
       starBurst(at, 0xffe08a, 10, 0.3, 0.2, normal);
       PFX.wallHit(at, normal);
       if (b.team === 'agent') { if (b.silent) noiseAt(at, 3.5); else alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z); }
-      damageProp(hit, at, _bd.clone());
+      damageProp(hit, at, _bd.clone(), b.shooter);
     } else if (hit.isHostage) {
       killHostage(hit, b.team === 'enemy' ? 'Un otage a été abattu pendant l’exfiltration.' : `${AGENTS[b.shooter.i].name} a touché un otage.`);
     } else if (b.team === 'agent') {
@@ -4150,9 +4289,10 @@ function updateBullets() {
 }
 // ---- décor destructible
 const BARREL_RADIUS = 2.6;
-function damageProp(p, at, dir) {
+function damageProp(p, at, dir, by = null) {
   if (!p.alive) return;
   p.hp--;
+  if (by) p.by = by;
   if (p.type === 'caisse') {
     PFX.wood(at, dir, 7);
     sfx.thwack(at);
@@ -4161,6 +4301,63 @@ function damageProp(p, at, dir) {
     if (p.type === 'canape') PFX.puff(at, p.F.cols[0], 8); else sfx.thwack(at);
   }
   if (p.hp <= 0) destroyProp(p, dir);
+}
+// ---- caissettes : placées au hasard (mais toujours au même endroit pour un niveau donné)
+function lootSpots() {
+  const r = mulberry32(levelIdx * 7919 + 17), out = [];
+  const furn = (L.furniture || []).concat(L.props || []).map((d) => { const F = FURNITURE[d.type], q = ((d.r || 0) % 4 + 4) % 4, w = F ? (q % 2 ? F.d : F.w) : 0.8, dd = F ? (q % 2 ? F.w : F.d) : 0.8; return [d.x - w / 2, d.x + w / 2, d.z - dd / 2, d.z + dd / 2]; });
+  const lowR = (L.walls || []).filter((w) => !w.win && w[4] < 2).map((w) => [w[0] - w[2] / 2, w[0] + w[2] / 2, w[1] - w[3] / 2, w[1] + w[3] / 2]);
+  const pts = [].concat((L.doors || []).map((d) => [d.x, d.z, 1.3]), (L.enemies || []).filter((e) => e.x !== undefined).map((e) => [e.x, e.z, 0.9]),
+    (L.spots || []).flatMap((s) => [[s[0], s[1], 0.9], [s[2], s[3], 0.9]]), (L.mines || []).map((m) => [m[0], m[1], 1.0]));
+  const segs = [];
+  for (const pl of L.plans || []) for (let k = 1; k < pl.length; k++) segs.push([pl[k - 1].x, pl[k - 1].z, pl[k].x, pl[k].z]);
+  for (const e of L.enemies || []) {
+    const path = e.path || e.route;
+    if (path) for (let k = 1; k < path.length; k++) segs.push([path[k - 1][0], path[k - 1][1], path[k][0], path[k][1]]);
+  }
+  const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)); return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
+  const rooms = L.rooms.filter((rm) => (rm.x1 - rm.x0) * (rm.z1 - rm.z0) >= 6);
+  for (const rm of rooms) {
+    if (out.length >= 8) break;
+    for (let t = 0; t < 60; t++) {
+      const x = rm.x0 + 0.45 + r() * (rm.x1 - rm.x0 - 0.9), z = rm.z0 + 0.45 + r() * (rm.z1 - rm.z0 - 0.9);
+      if (wallBoxes.some((w) => x > w.minX - 0.35 && x < w.maxX + 0.35 && z > w.minZ - 0.35 && z < w.maxZ + 0.35)) continue;
+      if (furn.concat(lowR).some(([a, b, c, d]) => x > a - 0.3 && x < b + 0.3 && z > c - 0.3 && z < d + 0.3)) continue;
+      if (pts.some(([px, pz, m]) => Math.hypot(px - x, pz - z) < m)) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 2)) continue;
+      if (!wallBoxes.some((w) => x > w.minX - 0.8 && x < w.maxX + 0.8 && z > w.minZ - 0.8 && z < w.maxZ + 0.8)) continue;   // le long des murs : hors des passages
+      if (segs.some(([ax, az, bx, bz]) => segDist(x, z, ax, az, bx, bz) < 0.7)) continue;
+      if (roomOf(x, z) !== L.rooms.indexOf(rm)) continue;
+      out.push({ type: 'butin', x: +x.toFixed(2), z: +z.toFixed(2), r: r() * 1.5, k: out.length });
+      break;
+    }
+  }
+  return out;
+}
+const LOOT_TIME = 6;
+function lootBreak(p, dir) {
+  const c = new V3(p.x, 0.25, p.z);
+  PFX.wood(c, dir || new V3(0, 1, 0), 22, [0xa8743e, 0x8a5a36, 0xe0b040], 0xc9a77c, 0.15);
+  starBurst(new V3(p.x, 0.4, p.z), 0xffe14d, 16, 0.6, 0.3);
+  sfx.crash(c);
+  const counting = L.safeHostages ? [] : HS().filter((h) => h.guard && h.guard.alertTick !== null && h.guard.alive && h.alive && !h.freed);
+  const a = p.by && p.by.alive ? p.by : null;
+  const maxHp = a ? (curRun && a.i === curRun.live ? maxHpLive() : a.kind === 'ai' ? 2 : 3) : 0;
+  if (counting.length) {
+    for (const h of counting) h.guard.alertTick += Math.round(LOOT_TIME / DT);
+    comicPop(new V3(p.x, 0.9, p.z), '#67e8f9', `+${LOOT_TIME} s`);
+    sfx.go();
+  } else if (a && a.hp < maxHp) {
+    a.hp++;
+    comicPop(new V3(p.x, 0.9, p.z), '#ff7aa8', '+1 ♥');
+    sfx.go();
+  } else {
+    const amt = 10 + Math.floor(mulberry32(runSeed * 977 + p.k * 31 + levelIdx)() * 5) * 5;
+    runMoney += amt;
+    comicPop(new V3(p.x, 0.9, p.z), '#ffe14d', `+${amt} €`);
+    PFX.metal(new V3(p.x, 0.3, p.z), [0xffe14d, 0xf5c518, 0xfff2b0], 14);
+    sfx.metal(c);
+  }
 }
 function destroyProp(p, dir = null) {
   if (!p.alive) return;
@@ -4178,6 +4375,7 @@ function destroyProp(p, dir = null) {
     sfx.crash(c);
     return;
   }
+  if (p.type === 'butin') { lootBreak(p, dir); return; }
   if (p.type === 'caisse') {
     PFX.wood(new V3(p.x, 0.2, p.z), dir || new V3(0, 1, 0), 45);
     starBurst(c, 0xffd28a, 12, 0.5, 0.25);
@@ -4610,8 +4808,8 @@ function tryReload(side) {
   if (state !== 'running') return;
   for (const k of side ? [side] : ['R', 'L']) {
     const g = guns[k];
-    if (g.reloadT > 0 || g.ammo === MAG) continue;
-    g.reloadT = RELOAD_TIME;
+    if (g.reloadT > 0 || g.ammo === magSize()) continue;
+    g.reloadT = reloadTime();
     sfx.reload();
   }
 }
@@ -4710,9 +4908,12 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   }
   if (state === 'running' && liveActor) {
     if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); return; }
+    if (e.button === 0) { deskHeld = true; guns.R.autoT = 1 / (W_().auto || 1); }
     act('primary');
   }
 });
+let deskHeld = false;
+addEventListener('mouseup', (e) => { if (e.button === 0) deskHeld = false; });
 document.getElementById('intro').addEventListener('click', () => act('primary'));
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
@@ -4767,8 +4968,8 @@ function helpLabels() {
     right: R([['Gâchette', 'tableau : cliquer · maquette : point'], ['Grip', 'viser ici'], ['A', 'attendre le GO ici'], ['B', 'flash ici (vers la visée)'], ['Stick', 'tourner']]),
   };
   if (state === 'running' && liveActor) return {
-    left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + MAG})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['X', 'charge sur une porte verrouillée'], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
-    right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + MAG})`], ['A', 'GO ! (l’équipe part)'], ['B', silencer ? 'silencieux : ôter' : 'silencieux : visser'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
+    left: L([['Gâchette', `tirer (${guns.L.reloadT > 0 ? '…' : guns.L.ammo + '/' + magSize()})`], ['Grip', `flash : serrer, lancer (${flashes})`], ['X', 'charge sur une porte verrouillée'], ['Stick', 'se déplacer'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
+    right: R([['Gâchette', `tirer (${guns.R.reloadT > 0 ? '…' : guns.R.ammo + '/' + magSize()})`], ['A', 'GO ! (l’équipe part)'], ['B', silencer ? 'silencieux : ôter' : 'silencieux : visser'], ['Grip', 'recharger les deux'], ['Stick', 'tourner']]),
   };
   return {
     left: L([['Stick', 'se déplacer'], ['X', state === 'running' ? '—' : 'revoir l’assaut'], ['Y', 'retour au plan'], ['Clic stick', 'masquer l’aide']]),
@@ -4885,6 +5086,7 @@ function pollXR(dt) {
         if (edge(4)) planToggleHold();
         if (edge(5)) planToggleFlash();
       } else {
+        guns.R.held = pressed(0); if (edge(0)) guns.R.autoT = 1 / (W_().auto || 1);
         if (edge(0)) act('primary');
         if (edge(1)) act('reload');
         if (edge(4)) act(state === 'ended' ? 'next' : 'go');
@@ -4909,6 +5111,7 @@ function pollXR(dt) {
         if (pressed(5) && !c.userData.yLong && now - c.userData.yDown > 1200) { c.userData.yLong = true; planClear(); haptic('left', 1, 200); }
         if (released(5) && !c.userData.yLong) planUndo();
       } else {
+        guns.L.held = pressed(0); if (edge(0)) guns.L.autoT = 1 / (W_().auto || 1);
         if (edge(0)) act('primaryL');
         if (edge(1) && state === 'running' && flashes > 0 && liveActor) heldFlash.visible = true;
         if (released(1) && heldFlash.visible) {
@@ -5006,7 +5209,7 @@ function updateWrist(dt, force = false) {
   const alertTxt = danger ? `OTAGE EN DANGER ${danger[1].toFixed(0)} s` : enemies.some((e) => e.wave && e.active && e.alive) ? 'CONTRE-ATTAQUE' : alarm.on ? 'ALARME' : alertTick !== null ? 'ALERTE' : 'discrétion';
   const ei = escortInfo();
   const esc = ei ? `extraction : ${ei.d.toFixed(0)} m` : nHost > 1 ? `otages libérés ${HS().filter((h) => h.freed).length}/${nHost}` : '';
-  const key = [liveActor.hp, guns.L.ammo, guns.R.ammo, guns.L.reloadT > 0, guns.R.reloadT > 0, flashes, silencer, alertTxt, esc, Math.floor(tick * DT), liveEnemies().length].join('|');
+  const key = [liveActor.hp, guns.L.ammo, guns.R.ammo, guns.L.reloadT > 0, guns.R.reloadT > 0, flashes, silencer, alertTxt, esc, Math.floor(tick * DT), liveEnemies().length, runMoney].join('|');
   if (key !== lastWrist) {
     lastWrist = key;
     const g = wristCanvas.getContext('2d');
@@ -5016,7 +5219,7 @@ function updateWrist(dt, force = false) {
     g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
     g.textBaseline = 'middle';
     g.font = 'bold 64px system-ui'; g.fillStyle = '#ff5a6e';
-    g.fillText('♥'.repeat(Math.max(0, liveActor.hp)) + '♡'.repeat(Math.max(0, 3 - liveActor.hp)), 28, 62);
+    g.fillText('♥'.repeat(Math.max(0, liveActor.hp)) + '♡'.repeat(Math.max(0, maxHpLive() - liveActor.hp)) + `   ${runMoney ? '+' + runMoney + ' €' : ''}`, 28, 62);
     g.font = 'bold 44px system-ui'; g.fillStyle = '#ffffff'; g.textAlign = 'right';
     g.fillText(`${(tick * DT).toFixed(0)} s`, 484, 62);
     g.textAlign = 'left'; g.fillStyle = '#bdf4ff'; g.font = 'bold 46px system-ui';
@@ -5069,7 +5272,7 @@ function hudLines() {
         `● ASSAUT ${(tick * DT).toFixed(1)} s · vous : ${AGENTS[liveActor.i].name} · Ennemis ${alive}/${act_.length} · GO ${goCount}`,
         alert,
         hint || `Équipe : ${team || '—'}`,
-        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, 3 - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}${silencer ? ' · SILENCIEUX' : ''}`,
+        `Vie ${'♥'.repeat(Math.max(0, liveActor.hp))}${'♡'.repeat(Math.max(0, maxHpLive() - liveActor.hp))} · Munitions G ${guns.L.reloadT > 0 ? '…' : guns.L.ammo} · D ${guns.R.reloadT > 0 ? '…' : guns.R.ammo} · Flash ${flashes}${silencer ? ' · SILENCIEUX' : ''}${runMoney ? ' · +' + runMoney + ' €' : ''}`,
         vr ? 'Gâchettes : tirer · A GO · B silencieux · X charge · Grip G : flash · Y plan' : `Clic tirer · G GO · V silencieux · B charge · L libérer · F flash · C accroupi · R plan`,
       ];
     case 'ended': return [
@@ -5150,11 +5353,17 @@ renderer.setAnimationLoop(() => {
   updateDesktopReticle();
   if (planMsgT > 0) planMsgT -= dt;
   for (const g of Object.values(guns)) {
-    if (g.reloadT > 0) { g.reloadT -= dt; if (g.reloadT <= 0) { g.reloadT = 0; g.ammo = MAG; } }
+    if (g.reloadT > 0) { g.reloadT -= dt; if (g.reloadT <= 0) { g.reloadT = 0; g.ammo = magSize(); } }
+    // arme automatique : gâchette maintenue
+    if (W_().auto && state === 'running' && liveActor) {
+      const held = renderer.xr.isPresenting ? g.held : deskHeld;
+      g.autoT -= dt;
+      if (held && g.autoT <= 0 && (renderer.xr.isPresenting || g === guns.R)) { g.autoT = 1 / W_().auto; tryShoot(renderer.xr.isPresenting ? (g === guns.R ? 'R' : 'L') : null); }
+    }
     g.recoil = Math.max(0, g.recoil - dt * 8);
     g.model.position.z = g.recoil * 0.05;
     g.model.rotation.x = g.recoil * 0.25;
-    g.model.rotation.z = g.reloadT > 0 ? Math.sin((g.reloadT / RELOAD_TIME) * Math.PI) * (g.hand === 'left' ? -0.9 : 0.9) : 0;
+    g.model.rotation.z = g.reloadT > 0 ? Math.sin((g.reloadT / reloadTime()) * Math.PI) * (g.hand === 'left' ? -0.9 : 0.9) : 0;
   }
   if (playing()) {
     acc += dt;
@@ -5302,6 +5511,7 @@ charsLoading.then(() => {
 
 // accès debug / tests
 window.__breach = {
+  SAVE, shopBuy, get runMoney() { return runMoney; },
   checkLevel() {
     const out = [];
     team().forEach((_, i) => { const pts = planPoints(i); for (let k = 1; k < pts.length; k++) if (!segmentClear(pts[k - 1], pts[k])) out.push(['plan', i, k, pts[k - 1].x, pts[k - 1].z, pts[k].x, pts[k].z]); });
