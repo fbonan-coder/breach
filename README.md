@@ -39,9 +39,11 @@ Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière l
 - Niveaux 14 et 15 (plus durs) : deux otages, chacun avec son garde, cachés parmi cinq ou six pièces dont plusieurs verrouillées. 14 : la clinique (deux agents, libérer les deux) ; 15 : le casino (trois agents, exfiltrer les deux sous alarme, contre-attaque). Les otages libérés se suivent en file derrière leur libérateur.
 - L'écran d'accueil ne contient plus d'instructions.
 
-## Niveaux 16 et 17
+## Niveaux 16 à 18
 
 16 : la banque (deux agents, deux otages parmi six cachettes, coffre-fort et sécurité verrouillés, exfiltration sous alarme, 5 arrivants). 17 : la prison (trois agents, huit cellules et pièces dont six verrouillées, deux otages, coursive mitraillée par 6 arrivants des deux bouts puis par la sortie). Ennemis plus vifs et gardes plus pressés (9 s puis 8 s).
+
+18 : l’ambassade, le plus long et le plus dur. Trois agents, douze zones sur deux galeries (quatre pièces au nord, salle de bal, atrium et cuisine au centre, salon, hall et sécurité au sud), sept portes verrouillées, sept mines, 19 gardes fixes, deux rondes, deux otages parmi sept cachettes. Après la libération, l’alarme fait entrer 8 arrivants par les trois accès, en trois vagues. Ennemis les plus vifs du jeu (réaction 0,55 s).
 
 ## Alarme (niveaux 8 à 13)
 
