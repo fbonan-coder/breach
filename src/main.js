@@ -93,7 +93,7 @@ const OUTFITS = {
   kaki: { name: 'Kaki', price: 90, c: [0x3e4230, 0x737a4a] },
 };
 const SAVE = (() => {
-  const d = { money: 0, owned: ['pistolets', 'standard', 'p:holo'], weapon: 'pistolets', outfit: 'standard', paint: 'holo', gear: {} };
+  const d = { money: 0, owned: ['pistolets', 'standard', 'p:holo'], weapon: 'pistolets', outfit: 'standard', paint: 'holo', custom: [0x0e1014, 0x1a3c3a], gear: {} };
   try { const j = JSON.parse(localStorage.getItem('breach_save') || 'null'); if (j) Object.assign(d, j); } catch (_) { /* stockage indisponible */ }
   return d;
 })();
@@ -2505,24 +2505,57 @@ function setLabel(sp, text) {
 }
 
 // ---------------------------------------------------------------- arme du joueur
-function makeGun(color = 0x67e8f9) {
+// chaque arme a sa silhouette (boîtes et cylindres), dans la couleur de la peinture
+function gunParts(g, kind, color) {
+  const box = (w, h, d, x, y, z, rx = 0) => { const m = holo(new THREE.BoxGeometry(w, h, d), color, 0.25); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
+  const cyl = (r, l, x, y, z, seg = 8, axis = 'z') => { const m = holo(new THREE.CylinderGeometry(r, r, l, seg), color, 0.25); if (axis === 'z') m.rotation.x = Math.PI / 2; m.position.set(x, y, z); g.add(m); return m; };
+  const ball = (r, x, y, z) => { const m = holo(new THREE.SphereGeometry(r, 10, 8), color, 0.25); m.position.set(x, y, z); g.add(m); return m; };
+  switch (kind) {
+    case 'revolvers': box(0.04, 0.06, 0.14, 0, 0.01, -0.05); cyl(0.032, 0.06, 0, 0.0, -0.1, 7); cyl(0.012, 0.22, 0, 0.022, -0.27); box(0.035, 0.11, 0.045, 0, -0.07, 0.03, 0.45); break;
+    case 'rafale': box(0.05, 0.075, 0.26, 0, 0, -0.08); cyl(0.011, 0.1, 0, 0.015, -0.25); box(0.04, 0.11, 0.05, 0, -0.07, 0, 0.3); box(0.03, 0.16, 0.04, 0, -0.13, -0.1); break;
+    case 'pompe': box(0.05, 0.07, 0.34, 0, 0, -0.12); cyl(0.016, 0.3, 0, 0.022, -0.36); cyl(0.022, 0.16, 0, -0.03, -0.3, 8); box(0.045, 0.12, 0.06, 0, -0.07, 0.03, 0.35); break;
+    case 'laser': box(0.04, 0.06, 0.26, 0, 0, -0.09); for (const z of [-0.2, -0.25, -0.3]) cyl(0.024, 0.012, 0, 0.01, z, 12); cyl(0.008, 0.16, 0, 0.01, -0.3); box(0.035, 0.1, 0.045, 0, -0.065, 0, 0.3); break;
+    case 'paintball': box(0.05, 0.07, 0.26, 0, 0, -0.08); ball(0.055, 0, 0.09, -0.06); cyl(0.016, 0.2, 0, 0.012, -0.28); box(0.04, 0.11, 0.05, 0, -0.07, 0, 0.3); break;
+    case 'magnums': box(0.055, 0.085, 0.3, 0, 0.005, -0.1); cyl(0.018, 0.26, 0, 0.025, -0.33); box(0.02, 0.02, 0.06, 0, 0.06, -0.05); box(0.045, 0.12, 0.055, 0, -0.08, 0.02, 0.3); break;
+    case 'scies': box(0.06, 0.06, 0.12, 0, 0, -0.02); for (const x of [-0.016, 0.016]) cyl(0.015, 0.22, x, 0.012, -0.19); box(0.045, 0.12, 0.07, 0, -0.07, 0.07, 0.6); break;
+    case 'uzis': box(0.05, 0.08, 0.18, 0, 0, -0.06); cyl(0.01, 0.06, 0, 0.012, -0.18); box(0.035, 0.22, 0.04, 0, -0.12, -0.02); box(0.02, 0.02, 0.12, 0, 0.05, 0.0); break;
+    case 'plasma': ball(0.06, 0, 0.01, -0.08); box(0.04, 0.06, 0.2, 0, 0, -0.03); cyl(0.022, 0.14, 0, 0.012, -0.22, 10); ball(0.03, 0, 0.012, -0.3); box(0.035, 0.11, 0.045, 0, -0.07, 0.02, 0.3); break;
+    case 'rail': for (const x of [-0.02, 0.02]) box(0.012, 0.03, 0.5, x, 0.012, -0.22); for (const z of [-0.1, -0.2, -0.3, -0.4]) cyl(0.03, 0.02, 0, 0.012, z, 10); box(0.05, 0.07, 0.16, 0, -0.01, 0); box(0.04, 0.12, 0.05, 0, -0.08, 0.04, 0.3); break;
+    default: box(0.045, 0.07, 0.24, 0, 0, -0.08); cyl(0.012, 0.18, 0, 0.015, -0.27, 6); box(0.04, 0.11, 0.05, 0, -0.07, 0, 0.3);
+  }
+}
+function makeGun(color = 0x67e8f9, kind = 'pistolets') {
   const g = new THREE.Group();
-  const body = holo(new THREE.BoxGeometry(0.045, 0.07, 0.24), color, 0.25);
-  body.position.z = -0.08;
-  const barrel = holo(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), color, 0.25);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.015, -0.27);
-  const grip = holo(new THREE.BoxGeometry(0.04, 0.11, 0.05), color, 0.25);
-  grip.position.set(0, -0.07, 0); grip.rotation.x = 0.3;
-  g.add(body, barrel, grip);
+  gunParts(g, kind, color);
   // silencieux (visible quand le mode discret est activé)
   const sil = holo(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 10), 0xa7f3d0, 0.35);
   sil.rotation.x = Math.PI / 2; sil.position.set(0, 0.015, -0.43); sil.visible = false;
   g.add(sil); g.userData.sil = sil;
+  g.userData.kind = kind;
   return g;
 }
-function applyPaint() {
-  const p = PAINTS[SAVE.paint] || PAINTS.holo;
-  for (const gm of [gunModel, gunModelL]) for (const m of gm.children) {
+function setGunShape(gm, kind) {
+  if (gm.userData.kind === kind) return;
+  for (const c of [...gm.children]) if (c !== gm.userData.sil) gm.remove(c);
+  gunParts(gm, kind, 0x67e8f9);
+  gm.userData.kind = kind;
+}
+// couleurs « à la carte » : tout le cercle chromatique, en trois intensités, plus les gris
+const ALL_COLORS = (() => {
+  const out = [], c = new THREE.Color();
+  for (const [sat, l] of [[0.9, 0.42], [0.75, 0.6], [0.55, 0.28]]) for (let i = 0; i < 12; i++) out.push(c.setHSL(i / 12, sat, l).getHex());
+  for (const v of [0x0b0c0e, 0x2a2d33, 0x55595f, 0x8a8f96, 0xc3c7cc, 0xf4f5f7]) out.push(v);
+  return out;
+})();
+const COLOR_PRICE = 30;
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+function paintOf(id) {
+  if (id && id.startsWith('c:')) return { c: parseInt(id.slice(2), 16), op: 0.95 };
+  return PAINTS[id] || PAINTS.holo;
+}
+function applyPaint(gms = [gunModel, gunModelL], id = SAVE.paint) {
+  const p = paintOf(id);
+  for (const gm of gms) for (const m of gm.children) {
     if (m === gm.userData.sil || !m.material) continue;
     m.material.color.setHex(p.c); m.material.opacity = p.op; m.material.depthWrite = p.op > 0.8;
     for (const e of m.children) if (e.material) e.material.color.setHex(p.op > 0.8 ? 0x0b0d10 : p.c);
@@ -2555,7 +2588,7 @@ const guns = {
   R: { root: playerGun, model: gunModel, laser, dot: aimDot, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'right', held: false, autoT: 0 },
   L: { root: playerGunL, model: gunModelL, laser: laserL, dot: aimDotL, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'left', held: false, autoT: 0 },
 };
-applyPaint();
+setGunShape(gunModel, SAVE.weapon); setGunShape(gunModelL, SAVE.weapon); applyPaint();
 const _lo = new V3(), _ld = new V3(), _lq = new THREE.Quaternion();
 // grenade tenue en main gauche (VR)
 const heldFlash = holo(new THREE.SphereGeometry(0.045, 8, 6), 0xffffff, 0.4);
@@ -2700,7 +2733,10 @@ const TOON_RAMP = (() => {
 // tenue achetée : on recolore les matières partagées du modèle « héros » (tous les agents la portent)
 function applyOutfit() {
   if (!CHARS.heros) return;
-  const o = OUTFITS[SAVE.outfit] || OUTFITS.standard;
+  applyOutfitColors(SAVE.outfit === 'custom' ? { c: SAVE.custom } : OUTFITS[SAVE.outfit] || OUTFITS.standard);
+}
+function applyOutfitColors(o) {
+  if (!CHARS.heros) return;
   CHARS.heros.gltf.scene.traverse((m) => {
     if (!m.isMesh || !m.material || !/^(charcoal|teal)$/.test(m.material.name)) return;
     const mat = m.material;
@@ -3715,7 +3751,7 @@ function drawPanel() {
     g.fillStyle = '#8fb3c4'; g.font = '22px system-ui';
     g.fillText('Cassez les caissettes dorées et réussissez les missions pour gagner de l’argent.', 36, 106, W - 72);
     // onglets
-    const tabs = [['armes', 'Armes'], ['peintures', 'Peintures'], ['equip', 'Équipement'], ['tenues', 'Tenues']], tw = (W - 48 - 30) / 4;
+    const tabs = [['armes', 'Armes'], ['peintures', 'Peintures'], ['couleurs', 'Couleurs'], ['equip', 'Équipt'], ['tenues', 'Tenues']], tw = (W - 48 - 40) / 5;
     tabs.forEach(([id, lab], i) => btn(24 + i * (tw + 10), 122, tw, 50, lab, `tab:${id}`, { on: shopTab === id, font: 'bold 24px system-ui' }));
     let y = 190;
     const row = (label, desc, state, action, price, swatch) => {
@@ -3737,6 +3773,27 @@ function drawPanel() {
     const own = (id) => SAVE.owned.includes(id);
     if (shopTab === 'armes') for (const [id, w] of Object.entries(WEAPONS)) row(w.name, w.desc, SAVE.weapon === id ? 'on' : own(id) ? 'own' : 'buy', `buy:w:${id}`, w.price, w.color ? [w.color] : null);
     if (shopTab === 'peintures') for (const [id, p] of Object.entries(PAINTS)) row(p.name, 'couleur des pistolets que vous tenez', SAVE.paint === id ? 'on' : own('p:' + id) || !p.price ? 'own' : 'buy', `buy:p:${id}`, p.price, [p.c]);
+    if (shopTab === 'couleurs') {
+      g.fillStyle = '#8fb3c4'; g.font = '20px system-ui';
+      g.fillText(`Toutes les couleurs, ${COLOR_PRICE} € l’une (une fois achetée, elle est à vous). Survolez pour l’essayer en 3D.`, 36, y + 14, W - 72);
+      y += 30;
+      const grid = (title, slot) => {
+        g.fillStyle = '#67e8f9'; g.font = 'bold 26px system-ui'; g.fillText(title, 36, y + 26); y += 38;
+        const cols = 14, sw = (W - 72 - (cols - 1) * 6) / cols;
+        ALL_COLORS.forEach((c, i) => {
+          const x = 36 + (i % cols) * (sw + 6), yy = y + Math.floor(i / cols) * (sw + 6), key = `${slot}:${c.toString(16)}`;
+          const cur = slot === 'c' ? SAVE.paint === 'c:' + c.toString(16) : SAVE.outfit === 'custom' && SAVE.custom[slot === 'h' ? 1 : 0] === c;
+          const owned = SAVE.owned.includes(key);
+          g.fillStyle = hex(c); g.beginPath(); g.roundRect(x, yy, sw, sw, 8); g.fill();
+          g.lineWidth = cur ? 5 : panelHover === `col:${key}` ? 4 : 1.5; g.strokeStyle = cur ? '#4ade80' : panelHover === `col:${key}` ? '#ffffff' : 'rgba(255,255,255,0.25)'; g.stroke();
+          if (!owned) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x + sw - 9, yy + 9, 6, 0, 7); g.fill(); }
+          panelRegions.push({ x, y: yy, w: sw, h: sw, action: `col:${key}` });
+        });
+        y += Math.ceil(ALL_COLORS.length / cols) * (sw + 6) + 10;
+      };
+      grid('Pistolets', 'c'); grid('Tenue de l’équipe : couleur principale', 'b'); grid('Tenue : liserés et col', 'h');
+      g.fillStyle = '#8fb3c4'; g.font = '19px system-ui'; g.fillText('● pastille sombre : pas encore achetée · contour vert : équipée', 36, y + 18);
+    }
     if (shopTab === 'equip') for (const [id, it] of Object.entries(GEAR)) row(it.name, it.desc, SAVE.gear[id] ? 'on' : own(id) ? 'own' : 'buy', `buy:g:${id}`, it.price);
     if (shopTab === 'tenues') for (const [id, o] of Object.entries(OUTFITS)) row(o.name, o.c ? 'veste et pantalon de toute l’équipe' : 'la tenue d’origine', SAVE.outfit === id ? 'on' : own(id) ? 'own' : 'buy', `buy:o:${id}`, o.price, o.c || [0x0e1014, 0x1a3c3a]);
     btn(24, panelCanvas.height - 84, W - 48, 64, '← Retour au plan', 'back', { stroke: '#94a3b8', font: 'bold 28px system-ui' });
@@ -3782,6 +3839,77 @@ function drawPanel() {
   panelTex.needsUpdate = true;
 }
 let panelPage = 'plan', shopTab = 'armes';
+// ---- aperçu 3D de la boutique : l'arme (ou la tenue) survolée tourne à côté du tableau
+const shopPrev = new THREE.Group();
+shopPrev.visible = false;
+const prevGun = makeGun(0x67e8f9);
+const prevStand = holo(new THREE.CylinderGeometry(0.5, 0.55, 0.06, 32), 0x22d3ee, 0.12);
+const prevSpin = new THREE.Group();
+// fond sombre derrière l'aperçu, pour qu'il se détache de la maquette
+const prevBack = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x030912 }));
+prevBack.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CircleGeometry(1, 48)), new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.6 })));
+shopPrev.add(prevBack, prevStand, prevSpin);
+prevSpin.add(prevGun);
+let prevHero = null, prevKey = '', prevT = 0;
+function shopPreviewTarget() {
+  const h = panelHover || '';
+  const [k, a, b] = h.split(':');
+  if (k === 'buy' && a === 'w') return { gun: b, paint: SAVE.paint };
+  if (k === 'buy' && a === 'p') return { gun: SAVE.weapon, paint: b };
+  if (k === 'col' && a === 'c') return { gun: SAVE.weapon, paint: 'c:' + b };
+  const cur = SAVE.outfit === 'custom' ? SAVE.custom.slice() : ((OUTFITS[SAVE.outfit] || {}).c || null);
+  if (k === 'col' && (a === 'h' || a === 'b')) { const c = (cur || [0x0e1014, 0x1a3c3a]).slice(); c[a === 'h' ? 1 : 0] = parseInt(b, 16); return { hero: c }; }
+  if (k === 'buy' && a === 'o') return { hero: (OUTFITS[b] || {}).c || null };
+  if (shopTab === 'tenues' || shopTab === 'equip') return { hero: cur };
+  return { gun: SAVE.weapon, paint: SAVE.paint };
+}
+function updateShopPreview(dt) {
+  const on = state === 'plan' && panelPage === 'shop';
+  if (state === 'plan') planGroup.visible = !on;                       // les repères du plan ne passent pas devant l'aperçu
+  if (!on) { if (shopPrev.visible) { shopPrev.visible = false; prevKey = ''; applyOutfit(); } return; }
+  const vr = renderer.xr.isPresenting, parent = vr ? panelMesh : camera;
+  if (shopPrev.parent !== parent) parent.add(shopPrev);
+  shopPrev.visible = true;
+  const t = shopPreviewTarget(), key = JSON.stringify(t);
+  if (key !== prevKey) {
+    prevKey = key; prevT = 0;
+    if (t.gun) { setGunShape(prevGun, t.gun); applyPaint([prevGun], t.paint); applyOutfit(); }
+    else {
+      if (!prevHero && charsReady) { prevHero = makeCharacter('heros'); prevSpin.add(prevHero.wrap); }
+      applyOutfitColors({ c: t.hero });
+    }
+  }
+  prevGun.visible = !!t.gun;
+  if (prevHero) prevHero.wrap.visible = !t.gun;
+  prevT += dt;
+  prevSpin.rotation.y += dt * 0.9;
+  const pop = Math.min(1, prevT * 6), k = 0.7 + 0.3 * pop;
+  if (vr) {
+    shopPrev.position.set(0.5, -0.12, 0.1); shopPrev.rotation.set(0, -0.5, 0);
+    prevStand.scale.setScalar(0.22); prevBack.visible = false;
+    prevGun.scale.setScalar(1.3 * k); prevGun.position.set(0, 0.16, 0); prevGun.rotation.set(0.15, 0, 0);
+    if (prevHero) prevHero.wrap.scale.setScalar(0.2 * k);
+  } else {
+    shopPrev.position.set(-0.62, -0.05, -1.7); shopPrev.rotation.set(0.12, 0, 0);
+    prevBack.visible = true; prevBack.scale.setScalar(0.62); prevBack.position.set(0, 0.02, -0.5);
+    prevStand.scale.setScalar(0.5); prevStand.position.y = -0.45;
+    prevGun.scale.setScalar(1.45 * k); prevGun.position.set(0, 0.02, 0); prevGun.rotation.set(0.15, 0, 0);
+    if (prevHero) { prevHero.wrap.scale.setScalar(0.48 * k); prevHero.wrap.position.y = -0.43; }
+  }
+}
+function shopColor(slot, h) {
+  const key = `${slot}:${h}`, c = parseInt(h, 16);
+  if (!SAVE.owned.includes(key)) {
+    if (SAVE.money < COLOR_PRICE) { sfx.fail(); return; }
+    SAVE.money -= COLOR_PRICE; SAVE.owned.push(key); sfx.win();
+  } else sfx.clip();
+  if (slot === 'c') { SAVE.paint = 'c:' + h; applyPaint(); }
+  else {
+    if (SAVE.outfit !== 'custom') { const o = OUTFITS[SAVE.outfit]; SAVE.custom = o && o.c ? o.c.slice() : [0x0e1014, 0x1a3c3a]; }
+    SAVE.outfit = 'custom'; SAVE.custom[slot === 'h' ? 1 : 0] = c; applyOutfit();
+  }
+  saveGame();
+}
 function shopBuy(kind, id) {
   const item = kind === 'w' ? WEAPONS[id] : kind === 'g' ? GEAR[id] : kind === 'p' ? PAINTS[id] : OUTFITS[id];
   if (!item) return;
@@ -3791,7 +3919,7 @@ function shopBuy(kind, id) {
     if (SAVE.money < item.price) { sfx.fail(); return; }
     SAVE.money -= item.price; SAVE.owned.push(key); sfx.win();
   } else sfx.clip();
-  if (kind === 'w') SAVE.weapon = id;
+  if (kind === 'w') { SAVE.weapon = id; setGunShape(gunModel, id); setGunShape(gunModelL, id); applyPaint(); }
   else if (kind === 'g') SAVE.gear[id] = bought ? true : !SAVE.gear[id];
   else if (kind === 'p') { SAVE.paint = id; applyPaint(); }
   else { SAVE.outfit = id; applyOutfit(); }
@@ -3807,6 +3935,7 @@ function panelAction(action) {
   else if (k === 'level') loadLevel(+v);
   else if (k === 'shop') panelPage = 'shop';
   else if (k === 'tab') shopTab = v;
+  else if (k === 'col') shopColor(v, action.split(':')[2]);
   else if (k === 'back') panelPage = 'plan';
   else if (k === 'buy') shopBuy(v, action.split(':')[2]);
   panelDirty = true;
@@ -4046,6 +4175,8 @@ function startSim(run, isReplay) {
   });
   replayGo = isReplay && run.rec ? run.rec.goTicks : [];
   runGear = run.gear || gearNow();
+  setGunShape(gunModel, runGear.weapon); setGunShape(gunModelL, runGear.weapon); applyPaint();
+  gunModel.userData.sil.visible = gunModelL.userData.sil.visible = silencer;
   for (const a of actors) if (a.i === run.live) a.hp = runGear.gilet ? 4 : 3;
   for (const g of Object.values(guns)) { g.ammo = magSize(); g.reloadT = 0; g.queued = false; }
   flashes = FLASHES + (runGear.flash ? 1 : 0); heldFlash.visible = false;
@@ -5637,6 +5768,7 @@ renderer.setAnimationLoop(() => {
     g.model.rotation.x = g.recoil * 0.25;
     g.model.rotation.z = g.reloadT > 0 ? Math.sin((g.reloadT / reloadTime()) * Math.PI) * (g.hand === 'left' ? -0.9 : 0.9) : 0;
   }
+  updateShopPreview(dt);
   for (const q of pickups) { q.g.rotation.y += dt * 2.2; q.core.position.y = Math.sin(q.t * 3 + q.k) * 0.04; q.t += playing() ? 0 : dt; }
   if ((state === 'running' || state === 'ended') && liveActor && (L.heights || L.stairs)) {
     // étages : le joueur monte et descend avec le sol (dalle, escalier)
