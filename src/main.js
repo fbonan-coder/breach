@@ -1149,9 +1149,99 @@ const charsLoading = (async () => {
   CHARS.mechant = { gltf: m, weapon: fu.scene };
   CHARS.otage = { gltf: o, weapon: null };
   for (const g of [h, m, o, pi, fu]) toonify(g.scene);
+  for (const g of [h, m, o]) buildGaits(g);
   for (const g of [h, m]) deriveClips(g);
   charsReady = true;
 })();
+// ---- démarche procédurale : les animations du GLB ne bougeaient que les cuisses (pas de genoux,
+// pas de bassin, pas de pieds). On fabrique des cycles complets à partir de la pose de repos :
+// bassin qui monte et descend, qui tourne et bascule ; genoux qui plient (amorti puis passage du pied) ;
+// pieds qui se déroulent (talon, puis pointe) ; buste en contre-rotation ; bras qui balancent, coudes souples.
+const GAIT = {
+  Walk:      { period: 1.0, hip: 0.42, knee: 1.05, kneeLoad: 0.18, foot: 0.32, bob: 0.028, roll: 0.05, twist: 0.10, lean: 0.03, arm: 0.42, elbow: 0.3 },
+  Run:       { period: 0.68, hip: 0.62, knee: 1.75, kneeLoad: 0.3, foot: 0.45, bob: 0.05, roll: 0.04, twist: 0.16, lean: 0.16, arm: 0.75, elbow: 1.25, push: 0.12 },
+  WalkArmed: { period: 1.0, hip: 0.38, knee: 0.95, kneeLoad: 0.22, foot: 0.3, bob: 0.022, roll: 0.035, twist: 0.06, lean: 0.06, arm: 0, elbow: 0, crouch: 0.1, steady: true },
+  RunArmed:  { period: 0.72, hip: 0.55, knee: 1.5, kneeLoad: 0.3, foot: 0.4, bob: 0.038, roll: 0.03, twist: 0.08, lean: 0.14, arm: 0, elbow: 0, crouch: 0.12, steady: true },
+  Idle:      { idle: true, period: 3.6 },
+};
+// vitesse « naturelle » de chaque cycle (m/s), pour caler la cadence sur la vitesse réelle : les pieds ne glissent pas
+const GAIT_SPEED = { Walk: 1.3, Run: 2.9, WalkArmed: 1.2, RunArmed: 2.6 };
+function buildGaits(gltf) {
+  const rest = {};
+  gltf.scene.traverse((o) => { if (o.isBone) rest[o.name] = { q: o.quaternion.clone(), p: o.position.clone() }; });
+  if (!rest.thigh_L || !rest.hips) return;
+  const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+  const rot = (name, out, ...rs) => {             // rotations dans l'espace du parent, appliquées à la pose de repos
+    qc.identity();
+    for (const [axis, ang] of rs) qc.multiply(qa.setFromAxisAngle(axis, ang));
+    out.push(...qb.copy(qc).multiply(rest[name].q).toArray());
+  };
+  for (const [name, G] of Object.entries(GAIT)) {
+    const N = G.idle ? 36 : 32, times = [], T = {};
+    const tr = (bone) => (T[bone] || (T[bone] = []));
+    const hipsPos = [];
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * G.period, ph = (i / N) * Math.PI * 2;
+      times.push(t);
+      if (G.idle) {
+        // respiration et léger transfert du poids d'une jambe sur l'autre
+        const br = Math.sin(ph * 2), sw = Math.sin(ph);
+        hipsPos.push(rest.hips.p.x + sw * 0.012, rest.hips.p.y - 0.006 + br * 0.003, rest.hips.p.z);
+        rot('hips', tr('hips'), [Z, sw * 0.02], [Y, Math.sin(ph + 1) * 0.02]);
+        rot('spine', tr('spine'), [X, br * 0.012], [Z, -sw * 0.012]);
+        rot('chest', tr('chest'), [X, br * 0.02], [Y, -Math.sin(ph + 1) * 0.02]);
+        for (const [sd, k] of [['L', 1], ['R', -1]]) {
+          const load = 0.5 + 0.5 * sw * k;
+          rot('thigh_' + sd, tr('thigh_' + sd), [X, -0.04 - 0.05 * (1 - load)], [Z, -sw * 0.02]);
+          rot('shin_' + sd, tr('shin_' + sd), [X, 0.08 + 0.1 * (1 - load)]);
+          rot('foot_' + sd, tr('foot_' + sd), [X, -0.04 - 0.05 * (1 - load)]);
+          rot('upper_arm_' + sd, tr('upper_arm_' + sd), [X, -0.05 - br * 0.02], [Z, k * (0.06 + br * 0.015)]);
+          rot('forearm_' + sd, tr('forearm_' + sd), [X, -0.22 - br * 0.03]);
+        }
+        continue;
+      }
+      // bassin : bas au contact du talon (deux fois par cycle), haut à mi-appui
+      const crouch = G.crouch || 0;
+      hipsPos.push(rest.hips.p.x, rest.hips.p.y - crouch * 0.35 - G.bob * Math.cos(ph * 2) - G.bob * 0.6, rest.hips.p.z);
+      const hipYaw = G.twist * Math.cos(ph), hipRoll = G.roll * Math.sin(ph);
+      rot('hips', tr('hips'), [Y, hipYaw], [Z, hipRoll], [X, G.lean]);
+      rot('spine', tr('spine'), [Y, -hipYaw * (G.steady ? 0.6 : 0.5)], [Z, -hipRoll * 0.6], [X, (G.steady ? -G.lean * 0.6 : 0) + 0.01 * Math.cos(ph * 2)]);
+      rot('chest', tr('chest'), [Y, -hipYaw * (G.steady ? 0.4 : 0.9)], [Z, -hipRoll * 0.4], [X, G.steady ? -G.lean * 0.4 : -0.02]);
+      for (const [sd, off] of [['L', 0], ['R', Math.PI]]) {
+        const p = ph + off;
+        const s = Math.sin(p), c = Math.cos(p);
+        // cuisse : en avant au contact (p = 0), en arrière à la poussée (p = π)
+        const hip = G.hip * c + crouch * 0.6 + (G.push || 0) * Math.max(0, -s);
+        // genou : petit amorti après le contact, grande flexion pendant le passage de la jambe (p ≈ 3π/2)
+        const swing = Math.max(0, -s), load = Math.max(0, Math.sin(p * 2)) * (s > 0 && c > 0 ? 1 : 0);
+        const knee = G.knee * Math.pow(swing, 1.3) * (0.55 + 0.45 * Math.max(0, -c + 0.3)) + G.kneeLoad * load + crouch;
+        // pied : pointe relevée à l'attaque du talon, pointe tendue à la poussée, à plat pendant l'appui
+        const foot = G.foot * (0.8 * Math.max(0, c) * Math.max(0, -s + 0.4) - 1.0 * Math.max(0, -c) * Math.max(0, s + 0.3)) - knee * 0.35 + hip * 0.2;
+        rot('thigh_' + sd, tr('thigh_' + sd), [X, -hip], [Z, (sd === 'L' ? -1 : 1) * 0.02]);
+        rot('shin_' + sd, tr('shin_' + sd), [X, knee]);
+        rot('foot_' + sd, tr('foot_' + sd), [X, -foot]);
+        if (G.arm) {
+          // bras opposé à la jambe du même côté, coude qui plie davantage vers l'avant
+          const fwd = -c;
+          rot('upper_arm_' + sd, tr('upper_arm_' + sd), [X, -G.arm * fwd - 0.05], [Z, (sd === 'L' ? 1 : -1) * 0.07]);
+          rot('forearm_' + sd, tr('forearm_' + sd), [X, -(G.elbow * (0.6 + 0.4 * Math.max(0, fwd)) + 0.1)]);
+        }
+      }
+    }
+    const tracks = [new THREE.VectorKeyframeTrack('hips.position', times, hipsPos)];
+    for (const [bone, vals] of Object.entries(T)) tracks.push(new THREE.QuaternionKeyframeTrack(bone + '.quaternion', times, vals));
+    // les os non pilotés gardent la pose de l'ancienne animation du même nom (ou la pose de repos)
+    const old = gltf.animations.find((a) => a.name === name) || gltf.animations.find((a) => a.name === 'Walk');
+    if (old) for (const t of old.tracks) if (!tracks.some((n) => n.name === t.name) && !t.name.startsWith('hips.') && !t.name.endsWith('.scale')) {
+      if (t.name.endsWith('.quaternion') && (t.name.startsWith('upper_arm') || t.name.startsWith('forearm'))) continue;
+      tracks.push(t.clone());
+    }
+    const clip = new THREE.AnimationClip(name, G.period, tracks);
+    const k = gltf.animations.findIndex((a) => a.name === name);
+    if (k >= 0) gltf.animations[k] = clip; else gltf.animations.push(clip);
+  }
+}
 // ---- poses composées à partir des 4 animations du GLB :
 //  Ready     : arme tenue à deux mains, canon vers le bas (au repos)
 //  ReadyWalk : marche avec l'arme basse
@@ -1171,7 +1261,9 @@ function deriveClips(gltf) {
     return nt;
   });
   const mix = (name, base, armTracks) => new THREE.AnimationClip(name, base.duration, base.tracks.filter((t) => !isArm(t)).map((t) => t.clone()).concat(armTracks));
-  gltf.animations.push(mix('Ready', by.Idle, arms(LOW_READY)), mix('ReadyWalk', by.Walk, arms(LOW_READY)), mix('AimWalk', by.Walk, arms(0)));
+  const walkA = by.WalkArmed || by.Walk, runA = by.RunArmed || walkA;
+  gltf.animations.push(mix('Ready', by.Idle, arms(LOW_READY)), mix('ReadyWalk', walkA, arms(LOW_READY)), mix('AimWalk', walkA, arms(0)),
+    mix('ReadyRun', runA, arms(LOW_READY)), mix('AimRun', runA, arms(0)));
 }
 // ---- style BD : ombrage en aplats (3 tons) et contour noir
 const TOON_RAMP = (() => {
@@ -1465,9 +1557,18 @@ function smoothMove(ch, x, z, yaw, dt) {
   ch.lastX = x; ch.lastZ = z;
 }
 // marche calée sur la vitesse réelle (pas de patinage), petit piétinement quand il pivote sur place
+const RUN_OF = { Walk: 'Run', AimWalk: 'AimRun', ReadyWalk: 'ReadyRun' };
+const SPEED_OF = { Walk: GAIT_SPEED.Walk, Run: GAIT_SPEED.Run, AimWalk: GAIT_SPEED.WalkArmed, ReadyWalk: GAIT_SPEED.WalkArmed, AimRun: GAIT_SPEED.RunArmed, ReadyRun: GAIT_SPEED.RunArmed };
 function locomotion(ch, walk = 'Walk') {
-  if (ch.vspeed > 0.15) { ch.play(walk, 0.25, Math.max(0.6, Math.min(2.2, ch.vspeed / 1.05))); return true; }
-  if (ch.turnRate > 1.4) { ch.play(walk, 0.25, 0.7); return true; }
+  if (ch.vspeed > 0.15) {
+    // au-delà de ~2,1 m/s on court ; la cadence suit la vitesse réelle
+    const name = ch.vspeed > (ch.running ? 1.9 : 2.2) && ch.actions[RUN_OF[walk]] ? RUN_OF[walk] : walk;
+    ch.running = name !== walk;
+    ch.play(name, 0.22, Math.max(0.55, Math.min(1.6, ch.vspeed / (SPEED_OF[name] || 1.3))));
+    return true;
+  }
+  ch.running = false;
+  if (ch.turnRate > 1.4) { ch.play(walk, 0.25, 0.65); return true; }       // petits pas en pivotant
   return false;
 }
 // un bruit de pas tous les ~0,75 m parcourus
@@ -3860,7 +3961,7 @@ renderer.setAnimationLoop(() => {
     e.g.position.x = x; e.g.position.z = z; e.g.rotation.y = e.ch.vyaw;
     footstep(e.ch, x, z, dt, 0.5);
     if (e.stun > 0) e.ch.play('HandsUp', 0.15);
-    else if (window.__forceAnim) { e.ch.play(window.__forceAnim, 0); e.ch.aiming = /Aim/.test(window.__forceAnim); }
+    else if (window.__forceAnim) { e.ch.play(window.__forceAnim, 0); e.ch.aiming = /Aim/.test(window.__forceAnim); if (window.__forceTime !== undefined) { e.ch.current.time = window.__forceTime * e.ch.current.getClip().duration; e.ch.current.timeScale = 0; } }
     else {
       const armed = e.target || e.alertTick !== null;
       e.ch.aiming = !!armed;
@@ -3887,7 +3988,9 @@ renderer.setAnimationLoop(() => {
       hostage.g.position.set(hostage.px + (hostage.pos.x - hostage.px) * renderAlpha, 0, hostage.pz + (hostage.pos.z - hostage.pz) * renderAlpha);
       let dy = hostage.yaw - hostage.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       hostage.g.rotation.y += dy * Math.min(1, dt * 10);
-      hostage.ch.play(hostage.moving && playing() ? 'Walk' : 'Idle', 0.25, 1.3);
+      const hv = Math.hypot(hostage.pos.x - hostage.px, hostage.pos.z - hostage.pz) / DT;
+      hostage.ch.vspeed = hostage.moving && playing() ? hv : 0; hostage.ch.turnRate = 0;
+      if (!locomotion(hostage.ch, 'Walk')) hostage.ch.play('Idle', 0.3);
     } else hostage.ch.play(hostage.freed || state === 'ended' && endInfo && endInfo.kind === 'win' || state === 'replayEnd' && endInfo && endInfo.kind === 'win' ? 'Idle' : 'HandsUp', 0.5);
   }
   restoreTouchedBones();
