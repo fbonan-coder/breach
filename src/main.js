@@ -57,6 +57,8 @@ const AGENTS = [
 const WALL_H = 2.7, WT = 0.2;
 const seg = (x1, z1, x2, z2) => [(x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + WT, Math.abs(z2 - z1) + WT, WALL_H];
 const PI = Math.PI;
+// fenêtre : allège (0 → 0,95 m), vitre, linteau (2,05 m → plafond) ; on voit et on tire au travers, on ne passe pas
+const win = (x1, z1, x2, z2) => ({ win: true, x1, z1, x2, z2 });
 const wp = (x, z, aim = null, hold = false, flash = false) => ({ x, z, aim, hold, flash });
 const LEVELS = [
   { // 1 — seul, une pièce
@@ -783,7 +785,7 @@ const LEVELS = [
     props: [{ type: 'baril', x: -8.3, z: 2.2 }, { type: 'caisse', x: 8.2, z: -4.2 }, { type: 'caisse', x: -2.3, z: 2.0 }],
     furniture: [
       { type: 'lit', x: -7.9, z: -3.0, r: 1 }, { type: 'lit', x: 7.9, z: -3.0, r: 3 }, { type: 'lit', x: 7.9, z: 2.4, r: 3 },
-      { type: 'lit', x: -0.6, z: -6.9, r: 1 }, { type: 'armoire', x: 2.65, z: -4.0, r: 3 }, { type: 'bureau', x: 0.8, z: -2.0, r: 2 },
+      { type: 'lit', x: -0.6, z: -6.9, r: 1 }, { type: 'armoire', x: 2.65, z: -4.0, r: 3 }, { type: 'bureau', x: 1.9, z: -2.1, r: 2 },
       { type: 'armoire', x: -8.65, z: 3.2, r: 1 }, { type: 'armoire', x: -8.65, z: 6.6, r: 1 }, { type: 'table', x: -5.2, z: 5.0 },
       { type: 'canape', x: -2.4, z: 3.6, r: 1 }, { type: 'plante', x: 2.5, z: 1.6 }, { type: 'plante', x: -2.5, z: 7.5 },
     ],
@@ -1140,6 +1142,438 @@ const LEVELS = [
         wp(9.5, 5.0, [9, 3.5]), wp(9, 2.8, [11.8, -0.4]), wp(9, -0.8, [9, -1.5]), wp(9, -2.6, [10.5, -4]), wp(10.5, -2.75, [10.5, -8]), wp(10.5, -5.4, [8.8, -8]), wp(10.5, -8.4, [12.5, -10.5])],
     ],
   },
+  { // 19 — la villa (seul)
+    name: 'Niveau 19 · La villa', short: 'Seul : une maison, sept pièces, une baie vitrée',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 12,
+    bounds: [-8, 8, -6, 6],
+    rooms: [
+      { x0: -8, x1: -1, z0: 0, z1: 6, name: 'le salon', floor: 'parquet' },
+      { x0: -1, x1: 4, z0: 0, z1: 6, name: 'la cuisine', floor: 'tomettes' },
+      { x0: 4, x1: 8, z0: 0, z1: 6, name: 'le garage', floor: 'beton' },
+      { x0: -8, x1: -3, z0: -6, z1: 0, name: 'la chambre', floor: 'moquette' },
+      { x0: -3, x1: 0, z0: -6, z1: 0, name: 'la salle de bains', floor: 'bleu' },
+      { x0: 0, x1: 4, z0: -6, z1: 0, name: 'le bureau', floor: 'marbre' },
+      { x0: 4, x1: 8, z0: -6, z1: 0, name: 'la buanderie', floor: 'lino' },
+    ],
+    walls: [
+      seg(-8, -6, 8, -6),
+      seg(-8, 6, -7, 6), win(-7, 6, -5, 6), seg(-4, 6, 8, 6),
+      seg(-8, -6, -8, -4), win(-8, -4, -8, -2), seg(-8, -2, -8, 1), win(-8, 1, -8, 4), seg(-8, 4, -8, 6),
+      seg(8, -6, 8, 2.5), seg(8, 3.5, 8, 6),
+      seg(-8, 0, -6, 0), seg(-5, 0, 1.5, 0), seg(2.5, 0, 5.5, 0), seg(6.5, 0, 8, 0),
+      seg(-1, 0, -1, 2), seg(-1, 4, -1, 6),
+      seg(4, 0, 4, 4), seg(4, 5, 4, 6),
+      seg(-3, -6, -3, -5), seg(-3, -4, -3, 0),
+      seg(0, -6, 0, 0),
+      seg(4, -6, 4, -2.5), seg(4, -1.5, 4, 0),
+      [1.6, 3.2, 1.6, 0.8, 0.95],                                               // îlot de la cuisine
+    ],
+    doors: [
+      { x: -4.5, z: 6, along: 'x', swing: PI / 2, out: [0, 1], name: 'd’entrée' },
+      { x: 8, z: 3, along: 'z', swing: -PI / 2, out: [1, 0], name: 'du garage' },
+      { x: -5.5, z: 0, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la chambre', noReinf: true },
+      { x: 2, z: 0, along: 'x', swing: PI / 2, out: [0, 1], name: 'du bureau', locked: true, noReinf: true },
+      { x: 6, z: 0, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la buanderie', noReinf: true },
+      { x: 4, z: 4.5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'cuisine-garage', locked: true, noReinf: true },
+      { x: -3, z: -4.5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de la salle de bains', noReinf: true },
+      { x: 4, z: -2, along: 'z', swing: PI / 2, out: [-1, 0], name: 'bureau-buanderie', noReinf: true },
+    ],
+    enemies: [
+      { x: -6.4, z: -1.6, face: [-7.3, -1.2], guard: true },
+      { x: -6.5, z: 4.6, face: [-4.5, 6] },
+      { x: -2.2, z: 1.3, face: [-5.5, 0] },
+      { x: 2.6, z: 1.4, face: [2, 0] },
+      { x: 6.0, z: 4.6, face: [8, 3] },
+      { x: -4.0, z: -2.0, face: [-5.5, 0] },
+      { x: 1.0, z: -1.3, face: [2, 0] },
+      { x: 5.2, z: -3.8, face: [4, -2] },
+      { path: [[-6, 2.2], [2.5, 2.2]], speed: 0.8 },
+      { reinf: true },
+    ],
+    hostage: [-7.3, -1.2],
+    spots: [[-7.3, -1.2, -6.4, -1.6], [-1.8, -2.6, -1.0, -1.8], [3.3, -4.6, 2.9, -3.4], [7.3, -3.8, 6.6, -3.0]],
+    mines: [],
+    props: [{ type: 'caisse', x: 4.8, z: 0.8 }, { type: 'baril', x: 4.7, z: 5.4 }],
+    furniture: [
+      { type: 'canape', x: -5.5, z: 3.4 }, { type: 'tele', x: -5.5, z: 5.6, r: 2 }, { type: 'fauteuil', x: -7.3, z: 2.8, r: 1 },
+      { type: 'table', x: -2.6, z: 4.6 }, { type: 'plante', x: -1.6, z: 5.5 }, { type: 'piano', x: -2.4, z: 0.45 },
+      { type: 'frigo', x: 3.55, z: 0.5 }, { type: 'cuisiniere', x: 0.0, z: 0.45 }, { type: 'table', x: 1.6, z: 5.0 }, { type: 'chaise', x: 0.7, z: 5.0, r: 1 }, { type: 'chaise', x: 2.5, z: 5.0, r: 3 },
+      { type: 'etabli', x: 6.0, z: 5.45, r: 2 }, { type: 'rayonnage', x: 7.55, z: 1.4, r: 3 },
+      { type: 'lit', x: -6.0, z: -4.9 }, { type: 'armoire', x: -7.7, z: -3.4, r: 1 }, { type: 'plante', x: -3.5, z: -5.5 },
+      { type: 'baignoire', x: -0.55, z: -5.0 }, { type: 'lavabo', x: -2.4, z: -0.42, r: 2 },
+      { type: 'bureau', x: 1.6, z: -5.4 }, { type: 'chaise', x: 1.6, z: -4.75, r: 2 }, { type: 'armoire', x: 0.35, z: -3.0, r: 1 },
+      { type: 'rayonnage', x: 6.0, z: -5.55 },
+    ],
+    spawns: [[-4.5, 7.6, 0]],
+    plans: [[
+      wp(-4.5, 7, [-4.5, 4], true), wp(-4.5, 5.2, [-6.5, 4.6]), wp(-3.6, 2.4, [-2.2, 1.3]), wp(-5.5, 1.2, [-5.5, -2]),
+      wp(-5.5, -1.0, [-4, -2]), wp(-4.4, -3.0, [-3, -4.5]), wp(-3.6, -4.5, [-1, -4.5]), wp(-2.4, -4.4, [-1.8, -2.6]),
+    ]],
+  },
+  { // 20 — le club de jazz (binôme)
+    name: 'Niveau 20 · Le club de jazz', short: 'Deux agents : scène, bar, billard, cave et loges',
+    agents: 2, react: 0.9, surprise: 1.35, exec: 12,
+    bounds: [-10, 10, -7, 7],
+    rooms: [
+      { x0: -10, x1: 2, z0: -7, z1: 1, name: 'la salle de concert', floor: 'parquet' },
+      { x0: 2, x1: 10, z0: -7, z1: -1, name: 'le bar', floor: 'damier' },
+      { x0: 2, x1: 10, z0: -1, z1: 7, name: 'la salle de billard', floor: 'vert' },
+      { x0: -10, x1: -4, z0: 1, z1: 7, name: 'la cave à vin', floor: 'tomettes' },
+      { x0: -4, x1: 2, z0: 1, z1: 7, name: 'les loges', floor: 'rouge' },
+    ],
+    walls: [
+      seg(-10, -7, 5.5, -7), seg(6.5, -7, 10, -7), seg(-10, 7, 10, 7),
+      seg(-10, -7, -10, -3.5), seg(-10, -2.5, -10, 7),
+      seg(10, -7, 10, -5), win(10, -5, 10, -2.5), seg(10, -2.5, 10, 2.5), seg(10, 3.5, 10, 7),
+      seg(2, -7, 2, -4.5), seg(2, -3.5, 2, 4.5), seg(2, 5.5, 2, 7),
+      seg(2, -1, 3.5, -1), seg(4.5, -1, 8, -1), seg(9, -1, 10, -1),
+      seg(-10, 1, -7.5, 1), seg(-6.5, 1, -1.5, 1), seg(-0.5, 1, 2, 1),
+      seg(-4, 1, -4, 3.5), seg(-4, 4.5, -4, 7),
+      [-4, -6.0, 6, 1.6, 0.45],                                                   // la scène
+      [6, -3.6, 3.6, 0.7, 1.1],                                                   // le comptoir du bar
+    ],
+    doors: [
+      { x: -10, z: -3, along: 'z', swing: PI / 2, out: [-1, 0], name: 'des artistes' },
+      { x: 6, z: -7, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la rue' },
+      { x: 10, z: 3, along: 'z', swing: -PI / 2, out: [1, 0], name: 'de la cour' },
+      { x: 2, z: -4, along: 'z', swing: PI / 2, out: [-1, 0], name: 'salle-bar', noReinf: true },
+      { x: 4, z: -1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'bar-billard', noReinf: true },
+      { x: 8.5, z: -1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de service', noReinf: true },
+      { x: -7, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la cave', locked: true, noReinf: true },
+      { x: -1, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'des loges', noReinf: true },
+      { x: -4, z: 4, along: 'z', swing: -PI / 2, out: [1, 0], name: 'cave-loges', noReinf: true },
+      { x: 2, z: 5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'loges-billard', locked: true, noReinf: true },
+    ],
+    enemies: [
+      { x: -5.6, z: 5.4, face: [-5, 6.2], guard: true },
+      { x: -8.0, z: -1.6, face: [-10, -3] },
+      { x: -1.4, z: -4.2, face: [2, -4] },
+      { x: 6.0, z: -5.2, face: [6, -7] },
+      { x: 3.4, z: -2.2, face: [2, -4] },
+      { x: 4.0, z: 1.4, face: [4, -1] },
+      { x: 8.5, z: 0.6, face: [10, 3] },
+      { x: -8.5, z: 3.0, face: [-7, 1] },
+      { x: -2.5, z: 4.6, face: [-1, 1] },
+      { path: [[-8, -0.3], [0.5, -0.3]], speed: 0.9 },
+      { reinf: true }, { reinf: true },
+    ],
+    hostage: [-5, 6.2],
+    spots: [[-5.0, 6.2, -5.6, 5.4], [0.8, 6.2, 0.2, 5.4], [9.0, 6.2, 8.3, 5.6], [9.0, -6.2, 8.3, -5.6], [-9.0, -6.0, -8.2, -5.4]],
+    mines: [],
+    props: [{ type: 'caisse', x: 9.4, z: -1.8 }, { type: 'baril', x: -9.4, z: 6.4 }],
+    furniture: [
+      { type: 'piano', x: 0.6, z: -6.4 }, { type: 'table', x: -6.5, z: -3.4 }, { type: 'chaise', x: -6.5, z: -2.75, r: 2 }, { type: 'table', x: -3.5, z: -3.0 }, { type: 'chaise', x: -3.5, z: -2.35, r: 2 },
+      { type: 'tabouret', x: 4.8, z: -2.95 }, { type: 'tabouret', x: 6.0, z: -2.95 }, { type: 'tabouret', x: 7.2, z: -2.95 }, { type: 'frigo', x: 3.0, z: -6.5 },
+      { type: 'billard', x: 6.0, z: 4.2 }, { type: 'banc', x: 6.0, z: 6.6, r: 2 }, { type: 'fauteuil', x: 3.0, z: 6.3, r: 2 },
+      { type: 'tonneau', x: -9.45, z: 1.9 }, { type: 'tonneau', x: -9.45, z: 2.75 }, { type: 'tonneau', x: -9.45, z: 3.6 }, { type: 'rayonnage', x: -7.0, z: 6.55, r: 2 },
+      { type: 'canape', x: -1.5, z: 6.45, r: 2 }, { type: 'armoire', x: -3.65, z: 2.4, r: 1 }, { type: 'lavabo', x: 1.65, z: 2.4, r: 3 },
+    ],
+    spawns: [[-11.6, -3, -PI / 2], [11.6, 3, PI / 2]],
+    plans: [
+      [wp(-11, -3, [-8, -3], true), wp(-9, -3, [-8, -1.6]), wp(-7.2, -0.6, [-7, 1]), wp(-7, 2.4, [-8.5, 3]), wp(-6.4, 4.6, [-5, 6.2])],
+      [wp(11, 3, [8, 3], true), wp(9, 3, [8.5, 0.6]), wp(7.6, 2.0, [4, 1.4]), wp(8.5, 0, [8.5, -3]), wp(8.6, -2.4, [6, -5.2]), wp(8.6, -4.6, [9, -6.2])],
+    ],
+  },
+  { // 21 — l'usine (trio, exfiltration)
+    name: 'Niveau 21 · L’usine', short: 'Trois agents : atelier, entrepôt, quai ; ramener l’otage au camion',
+    agents: 3, react: 0.85, surprise: 1.3, exec: 12,
+    bounds: [-12, 12, -9, 9],
+    exit: { x: 7, z: 10.8, r: 1.4 },
+    rooms: [
+      { x0: -12, x1: 2, z0: -9, z1: 1, name: 'l’atelier', floor: 'tole' },
+      { x0: 2, x1: 12, z0: -9, z1: 3, name: 'l’entrepôt', floor: 'beton' },
+      { x0: 2, x1: 12, z0: 3, z1: 9, name: 'le quai de chargement', floor: 'bitume' },
+      { x0: -12, x1: -5, z0: 1, z1: 9, name: 'la salle de pause', floor: 'carrelage' },
+      { x0: -5, x1: 2, z0: 1, z1: 5, name: 'le bureau du contremaître', floor: 'moquette' },
+      { x0: -5, x1: 2, z0: 5, z1: 9, name: 'les vestiaires', floor: 'lino' },
+    ],
+    walls: [
+      seg(-12, -9, 6.5, -9), seg(7.5, -9, 12, -9), seg(-12, 9, 6.5, 9), seg(7.5, 9, 12, 9),
+      seg(-12, -9, -12, -4.5), seg(-12, -3.5, -12, 3), win(-12, 3, -12, 5), seg(-12, 5, -12, 9),
+      seg(12, -9, 12, -6), win(12, -6, 12, -3), seg(12, -3, 12, 9),
+      seg(2, -9, 2, -6.5), seg(2, -5.5, 2, -1.5), seg(2, 0.5, 2, 6.5), seg(2, 7.5, 2, 9),
+      seg(-12, 1, -9.5, 1), seg(-8.5, 1, -2, 1), seg(-1, 1, 2, 1),
+      seg(-5, 1, -5, 2.5), seg(-5, 3.5, -5, 9),
+      seg(-5, 5, -3.5, 5), seg(-2.5, 5, -1, 5), win(-1, 5, 1, 5), seg(1, 5, 2, 5),
+      seg(2, 3, 8, 3), seg(10, 3, 12, 3),
+      [-7, -4, 0.5, 0.5, WALL_H], [-2, -4, 0.5, 0.5, WALL_H], [7, -3, 0.5, 0.5, WALL_H],   // piliers
+    ],
+    doors: [
+      { x: -12, z: -4, along: 'z', swing: PI / 2, out: [-1, 0], name: 'ouest' },
+      { x: 7, z: -9, along: 'x', swing: -PI / 2, out: [0, -1], name: 'nord' },
+      { x: 7, z: 9, along: 'x', swing: PI / 2, out: [0, 1], name: 'du quai' },
+      { x: 2, z: -6, along: 'z', swing: PI / 2, out: [-1, 0], name: 'atelier-entrepôt', noReinf: true },
+      { x: -9, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'de la salle de pause', noReinf: true },
+      { x: -1.5, z: 1, along: 'x', swing: -PI / 2, out: [0, -1], name: 'du bureau', locked: true, noReinf: true },
+      { x: -5, z: 3, along: 'z', swing: PI / 2, out: [-1, 0], name: 'pause-bureau', noReinf: true },
+      { x: -3, z: 5, along: 'x', swing: -PI / 2, out: [0, -1], name: 'des vestiaires', noReinf: true },
+      { x: 2, z: 7, along: 'z', swing: -PI / 2, out: [1, 0], name: 'vestiaires-quai', locked: true, noReinf: true },
+    ],
+    enemies: [
+      { x: -3.4, z: 7.6, face: [-4.2, 8.2], guard: true },
+      { x: -8.5, z: -5.5, face: [-12, -4] },
+      { x: -4.5, z: -1.5, face: [-1.5, 1] },
+      { x: 0.0, z: -7.0, face: [2, -6] },
+      { x: 4.0, z: -7.5, face: [7, -9] },
+      { x: 9.6, z: -4.8, face: [7, -9] },
+      { x: 4.5, z: 0.8, face: [2, -0.5] },
+      { x: 10.5, z: 1.5, face: [9, 3] },
+      { x: 5.0, z: 6.0, face: [7, 9] },
+      { x: 10.5, z: 7.5, face: [9, 3] },
+      { x: -10.5, z: 4.0, face: [-9, 1] },
+      { x: -6.5, z: 7.5, face: [-5, 3] },
+      { x: 0.8, z: 1.8, face: [-1.5, 1] },
+      { x: 0.8, z: 6.4, face: [2, 7] },
+      { path: [[-10, -2.4], [0, -2.4]], speed: 1.0 },
+      { reinf: true }, { reinf: true },
+      { wave: true, after: 2.5, door: 0, from: [-14, -4], route: [[-12.6, -4], [-10.4, -3.6]] },
+      { wave: true, after: 3.2, door: 1, from: [7, -11], route: [[7, -9.6], [8.2, -7.6]] },
+      { wave: true, after: 6.0, door: 2, from: [7, 11], route: [[7, 9.6], [5.6, 7.4]] },
+      { wave: true, after: 6.5, door: 2, from: [7, 11], route: [[7, 9.6], [9.0, 6.6]] },
+    ],
+    hostage: [-4.2, 8.2],
+    spots: [[-4.2, 8.2, -3.4, 7.6], [-11.2, 8.2, -10.4, 7.6], [-4.2, 1.8, -3.4, 2.4], [-11.2, -8.2, -10.4, -7.6], [11.2, -8.2, 10.4, -7.6]],
+    mines: [[-6.5, -6.5], [10.0, -0.5], [-8.2, 4.4]],
+    props: [{ type: 'caisse', x: 3.0, z: 8.2 }, { type: 'caisse', x: 3.9, z: 8.2 }, { type: 'caisse', x: 11.2, z: 4.0 }, { type: 'baril', x: 11.3, z: 8.3 }, { type: 'baril', x: 3.0, z: -1.9 }, { type: 'caisse', x: 11.1, z: -0.8 }],
+    furniture: [
+      { type: 'machine', x: -6.5, z: -8.0 }, { type: 'machine', x: -2.5, z: -8.0 }, { type: 'etabli', x: -11.45, z: -0.6, r: 1 }, { type: 'etabli', x: -6.0, z: -0.5, r: 2 },
+      { type: 'rayonnage', x: 5.0, z: -4.5 }, { type: 'rayonnage', x: 10.0, z: -2.5 }, { type: 'rayonnage', x: 5.0, z: -2.2 },
+      { type: 'distributeur', x: -11.45, z: 2.0, r: 1 }, { type: 'table', x: -8.5, z: 5.6 }, { type: 'chaise', x: -8.5, z: 6.25, r: 2 }, { type: 'banc', x: -8.0, z: 8.6, r: 2 }, { type: 'frigo', x: -5.5, z: 6.4, r: 3 },
+      { type: 'bureau', x: -0.4, z: 4.4, r: 2 }, { type: 'chaise', x: -0.4, z: 3.75 }, { type: 'armoire', x: 1.65, z: 2.4, r: 3 },
+      { type: 'casier', x: -4.6, z: 6.3, r: 1 }, { type: 'casier', x: -1.0, z: 8.6, r: 2 }, { type: 'banc', x: -1.0, z: 6.9 },
+    ],
+    spawns: [[-13.6, -4, -PI / 2], [7, -10.6, PI], [7, 10.6, 0]],
+    plans: [
+      [wp(-13, -4, [-10, -4], true), wp(-11, -4, [-8.5, -5.5]), wp(-9.5, -2.6, [-4.5, -1.5]), wp(-9, 0.2, [-9, 3]), wp(-9.6, 2.4, [-10.5, 4]), wp(-10, 6.8, [-11.2, 8.2])],
+      [wp(7, -10, [7, -7], true), wp(7, -8, [4, -7.5]), wp(8, -5.8, [9.6, -4.8]), wp(8, 1.2, [10.5, 1.5]), wp(9, 2.4, [9, 5]), wp(9, 4.4, [5, 6]),
+        wp(7, 7.8, [7, 9]), wp(7, 10.8, [7, 12])],
+      [wp(7, 10, [7, 7], true), wp(7, 8, [5, 6]), wp(3.4, 7, [2, 7]), wp(0.4, 7.4, [-3.4, 7.6]), wp(-2.6, 7.8, [-4.2, 8.2])],
+    ],
+  },
+  { // 22 — le spa (seul, deux otages)
+    name: 'Niveau 22 · Le spa', short: 'Seul : piscine, hammam, salle de sport ; deux otages',
+    agents: 1, react: 0.95, surprise: 1.4, exec: 14,
+    nHostages: 2,
+    bounds: [-8, 8, -7, 7],
+    rooms: [
+      { x0: -8, x1: 1, z0: -7, z1: 2, name: 'la piscine', floor: 'bleu' },
+      { x0: 1, x1: 4, z0: -7, z1: -2, name: 'le hammam', floor: 'marbre' },
+      { x0: 4, x1: 8, z0: -7, z1: -2, name: 'la salle de massage', floor: 'parquet' },
+      { x0: 1, x1: 8, z0: -2, z1: 2, name: 'la salle de sport', floor: 'caoutchouc' },
+      { x0: -8, x1: -3, z0: 2, z1: 7, name: 'les vestiaires', floor: 'carrelage' },
+      { x0: -3, x1: 3, z0: 2, z1: 7, name: 'l’accueil', floor: 'damier' },
+      { x0: 3, x1: 8, z0: 2, z1: 7, name: 'la salle de repos', floor: 'moquette' },
+    ],
+    floors: [{ x0: -6, x1: -1, z0: -5, z1: -1, floor: 'eau' }],
+    walls: [
+      seg(-8, -7, 8, -7),
+      seg(-8, 7, -6, 7), win(-6, 7, -4, 7), seg(-4, 7, -0.5, 7), seg(0.5, 7, 4, 7), win(4, 7, 6, 7), seg(6, 7, 8, 7),
+      seg(-8, -7, -8, -5), win(-8, -5, -8, -1), seg(-8, -1, -8, 7),
+      seg(8, -7, 8, -0.5), seg(8, 0.5, 8, 7),
+      seg(-8, 2, -6, 2), seg(-5, 2, -1.5, 2), seg(-0.5, 2, 1.5, 2), seg(2.5, 2, 4, 2), seg(5, 2, 8, 2),
+      seg(-3, 2, -3, 4), seg(-3, 5, -3, 7),
+      seg(3, 2, 3, 4.5), seg(3, 5.5, 3, 7),
+      seg(1, -7, 1, -5.5), seg(1, -4.5, 1, -0.5), seg(1, 0.5, 1, 2),
+      seg(4, -7, 4, -2),
+      seg(1, -2, 2, -2), seg(3, -2, 5.5, -2), seg(6.5, -2, 8, -2),
+      [-3.5, -5, 5.2, 0.2, 0.45], [-3.5, -1, 5.2, 0.2, 0.45], [-6, -3, 0.2, 4.2, 0.45], [-1, -3, 0.2, 4.2, 0.45],   // margelle du bassin
+    ],
+    doors: [
+      { x: 0, z: 7, along: 'x', swing: PI / 2, out: [0, 1], name: 'd’entrée' },
+      { x: 8, z: 0, along: 'z', swing: -PI / 2, out: [1, 0], name: 'de service' },
+      { x: -5.5, z: 2, along: 'x', swing: PI / 2, out: [0, 1], name: 'vestiaires-piscine', noReinf: true },
+      { x: -1, z: 2, along: 'x', swing: PI / 2, out: [0, 1], name: 'accueil-piscine', noReinf: true },
+      { x: 4.5, z: 2, along: 'x', swing: PI / 2, out: [0, 1], name: 'repos-sport', locked: true, noReinf: true },
+      { x: -3, z: 4.5, along: 'z', swing: -PI / 2, out: [1, 0], name: 'des vestiaires', noReinf: true },
+      { x: 3, z: 5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de la salle de repos', noReinf: true },
+      { x: 1, z: -5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'du hammam', noReinf: true },
+      { x: 1, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'piscine-sport', noReinf: true },
+      { x: 2.5, z: -2, along: 'x', swing: PI / 2, out: [0, 1], name: 'sport-hammam', locked: true, noReinf: true },
+      { x: 6, z: -2, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la salle de massage', noReinf: true },
+    ],
+    enemies: [
+      { x: 6.6, z: -5.8, face: [7.4, -6.4], guard: true },
+      { x: -6.6, z: 5.8, face: [-7.4, 6.4], guard: true },
+      { x: -1.8, z: 4.0, face: [0, 7] },
+      { x: -4.2, z: 3.2, face: [-3, 4.5] },
+      { x: 4.2, z: 3.2, face: [3, 5] },
+      { x: -7.0, z: -0.5, face: [-5.5, 2] },
+      { x: 7.2, z: 0.9, face: [8, 0] },
+      { x: 2.4, z: 1.2, face: [2, 2] },
+      { x: 5.0, z: -3.4, face: [6, -2] },
+      { path: [[0.1, -6.2], [0.1, -1.6]], speed: 0.7 },
+      { reinf: true },
+    ],
+    hostage: [7.4, -6.4],
+    spots: [[7.4, -6.4, 6.6, -5.8], [-7.4, 6.4, -6.6, 5.8], [3.4, -6.4, 2.6, -5.8], [7.4, 6.4, 6.6, 5.8], [-7.4, -6.4, -6.6, -5.8]],
+    mines: [],
+    props: [],
+    furniture: [
+      { type: 'comptoir', x: 0, z: 4.6 }, { type: 'plante', x: -2.6, z: 6.6 }, { type: 'plante', x: 2.6, z: 6.6 },
+      { type: 'casier', x: -7.6, z: 4.0, r: 1 }, { type: 'casier', x: -4.5, z: 6.6, r: 2 }, { type: 'banc', x: -5.5, z: 4.5 },
+      { type: 'fauteuil', x: 4.5, z: 6.3, r: 2 }, { type: 'fauteuil', x: 5.6, z: 6.3, r: 2 }, { type: 'plante', x: 7.5, z: 2.5 },
+      { type: 'tapis', x: 5.5, z: -0.3, r: 1 }, { type: 'banc', x: 6.0, z: 1.4 },
+      { type: 'banc', x: 3.6, z: -4.5, r: 3 },
+      { type: 'lit', x: 5.0, z: -5.2 },
+      { type: 'transat', x: -5.0, z: -6.3, r: 1 }, { type: 'transat', x: -2.5, z: -6.3, r: 1 },
+    ],
+    spawns: [[0, 8.6, 0]],
+    plans: [[
+      wp(0, 8, [0, 5], true), wp(0, 6.2, [-1.8, 4]), wp(-2.0, 5.6, [-1.8, 4]), wp(-2.0, 3.0, [-1, 2]), wp(-1, 3.0, [-1, 0]), wp(-1, 1.2, [0, -3]), wp(0.2, 0, [1, 0]),
+      wp(1.8, 0, [7.2, 0.9]), wp(2.5, -1.2, [2.5, -4]), wp(2.5, -3.2, [3.4, -6.4]),
+    ]],
+  },
+  { // 23 — l'école (binôme, exfiltration)
+    name: 'Niveau 23 · L’école', short: 'Deux agents : classe, gymnase, cantine, bibliothèque ; ramener l’otage',
+    agents: 2, react: 0.9, surprise: 1.35, exec: 12,
+    bounds: [-10, 10, -7, 7],
+    exit: { x: -6.5, z: 8.8, r: 1.3 },
+    rooms: [
+      { x0: -10, x1: -2, z0: -7, z1: -1, name: 'la salle de classe', floor: 'lino' },
+      { x0: -2, x1: 10, z0: -7, z1: -1, name: 'le gymnase', floor: 'caoutchouc' },
+      { x0: -10, x1: -3, z0: -1, z1: 7, name: 'la cantine', floor: 'carrelage' },
+      { x0: -3, x1: 2, z0: -1, z1: 3, name: 'le préau', floor: 'damier' },
+      { x0: -3, x1: 2, z0: 3, z1: 7, name: 'le bureau du directeur', floor: 'parquet' },
+      { x0: 2, x1: 6, z0: -1, z1: 7, name: 'la salle des profs', floor: 'moquette' },
+      { x0: 6, x1: 10, z0: -1, z1: 7, name: 'la bibliothèque', floor: 'vert' },
+    ],
+    walls: [
+      seg(-10, -7, -7, -7), win(-7, -7, -4, -7), seg(-4, -7, 3.5, -7), seg(4.5, -7, 10, -7),
+      seg(-10, 7, -7, 7), seg(-6, 7, -1, 7), win(-1, 7, 1, 7), seg(1, 7, 10, 7),
+      seg(-10, -7, -10, -5), win(-10, -5, -10, -2), seg(-10, -2, -10, 2), win(-10, 2, -10, 4), seg(-10, 4, -10, 7),
+      seg(10, -7, 10, 2.5), seg(10, 3.5, 10, 5), win(10, 5, 10, 6.5), seg(10, 6.5, 10, 7),
+      seg(-2, -7, -2, -4.5), seg(-2, -3.5, -2, -1),
+      seg(-10, -1, -6.5, -1), seg(-5.5, -1, -0.5, -1), seg(0.5, -1, 7.5, -1), seg(8.5, -1, 10, -1),
+      seg(-3, -1, -3, 0.5), seg(-3, 1.5, -3, 7),
+      seg(-3, 3, -1, 3), seg(0, 3, 2, 3),
+      seg(2, -1, 2, 0.5), seg(2, 1.5, 2, 7),
+      seg(6, -1, 6, 3.5), seg(6, 4.5, 6, 7),
+    ],
+    doors: [
+      { x: -6.5, z: 7, along: 'x', swing: PI / 2, out: [0, 1], name: 'principale' },
+      { x: 4, z: -7, along: 'x', swing: -PI / 2, out: [0, -1], name: 'du gymnase' },
+      { x: 10, z: 3, along: 'z', swing: -PI / 2, out: [1, 0], name: 'de la cour' },
+      { x: -2, z: -4, along: 'z', swing: -PI / 2, out: [1, 0], name: 'classe-gymnase', noReinf: true },
+      { x: -6, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'classe-cantine', locked: true, noReinf: true },
+      { x: 0, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'préau-gymnase', noReinf: true },
+      { x: 8, z: -1, along: 'x', swing: PI / 2, out: [0, 1], name: 'bibliothèque-gymnase', noReinf: true },
+      { x: -3, z: 1, along: 'z', swing: PI / 2, out: [-1, 0], name: 'cantine-préau', noReinf: true },
+      { x: -0.5, z: 3, along: 'x', swing: -PI / 2, out: [0, -1], name: 'du directeur', locked: true, noReinf: true },
+      { x: 2, z: 1, along: 'z', swing: PI / 2, out: [-1, 0], name: 'préau-profs', noReinf: true },
+      { x: 6, z: 4, along: 'z', swing: PI / 2, out: [-1, 0], name: 'profs-bibliothèque', noReinf: true },
+    ],
+    enemies: [
+      { x: -1.6, z: 5.4, face: [-2.2, 6.2], guard: true },
+      { x: -3.2, z: -5.6, face: [-2, -4] },
+      { x: -8.5, z: 2.8, face: [-6.5, 7] },
+      { x: -4.2, z: 5.6, face: [-3, 1] },
+      { x: 0.5, z: 1.5, face: [0, -1] },
+      { x: 3.0, z: 5.0, face: [2, 1] },
+      { x: 9.0, z: 4.0, face: [10, 3] },
+      { x: 6.0, z: -5.0, face: [4, -7] },
+      { x: -0.6, z: -2.6, face: [0, -1] },
+      { path: [[-1, -3.6], [9, -3.6]], speed: 1.0 },
+      { reinf: true }, { reinf: true },
+      { wave: true, after: 2.5, door: 2, from: [12, 3], route: [[10.6, 3], [8.6, 3.4]] },
+      { wave: true, after: 3.2, door: 1, from: [4, -9], route: [[4, -7.6], [3.4, -5.4]] },
+      { wave: true, after: 6.0, door: 0, from: [-6.5, 9], route: [[-6.5, 7.6], [-5.4, 5.6]] },
+    ],
+    hostage: [-2.2, 6.2],
+    spots: [[-2.2, 6.2, -1.6, 5.4], [-9.2, -6.2, -8.4, -5.6], [5.3, 6.4, 5.2, 5.6], [9.3, 6.3, 8.6, 6.0], [9.2, -6.2, 8.4, -5.6]],
+    mines: [[3.0, -5.6]],
+    props: [{ type: 'caisse', x: 9.2, z: -2.0 }],
+    furniture: [
+      { type: 'tableau', x: -6.0, z: -6.6 }, { type: 'table', x: -8.2, z: -4.4 }, { type: 'chaise', x: -8.2, z: -3.8, r: 2 }, { type: 'table', x: -5.8, z: -4.4 }, { type: 'chaise', x: -5.8, z: -3.8, r: 2 },
+      { type: 'table', x: -8.2, z: -2.4 }, { type: 'chaise', x: -8.2, z: -1.8, r: 2 },
+      { type: 'banc', x: 1.0, z: -6.6 }, { type: 'banc', x: 7.6, z: -6.6 }, { type: 'casier', x: 9.6, z: -4.6, r: 3 },
+      { type: 'table', x: -8.0, z: 1.5 }, { type: 'table', x: -8.0, z: 4.6 }, { type: 'distributeur', x: -9.45, z: 6.0, r: 1 }, { type: 'frigo', x: -3.45, z: 3.6, r: 3 },
+      { type: 'banc', x: 1.4, z: 0.0, r: 1 }, { type: 'plante', x: -2.6, z: 2.6 },
+      { type: 'bureau', x: -0.5, z: 6.0, r: 2 }, { type: 'chaise', x: -0.5, z: 6.6, r: 2 }, { type: 'armoire', x: -2.65, z: 4.6, r: 1 }, { type: 'plante', x: 1.5, z: 6.5 },
+      { type: 'table', x: 4.0, z: 2.5 }, { type: 'chaise', x: 4.0, z: 1.85 }, { type: 'chaise', x: 4.0, z: 3.15, r: 2 }, { type: 'canape', x: 3.6, z: 6.45, r: 2 },
+      { type: 'armoire', x: 7.5, z: 1.8 }, { type: 'armoire', x: 9.0, z: 1.8 }, { type: 'armoire', x: 7.5, z: 5.2, r: 2 }, { type: 'table', x: 7.8, z: 3.5 },
+    ],
+    spawns: [[-6.5, 8.6, 0], [4, -8.6, PI]],
+    plans: [
+      [wp(-6.5, 8, [-6.5, 5], true), wp(-6.5, 6, [-4.2, 5.6]), wp(-5.6, 3.0, [-8.5, 2.8]), wp(-4.2, 1, [-3, 1]), wp(-2.2, 1, [0.5, 1.5]), wp(-0.5, 2.2, [-0.5, 4]), wp(-0.5, 4.2, [-2.2, 6.2])],
+      [wp(4, -8, [4, -5], true), wp(4, -6, [6, -5]), wp(-0.6, -4.4, [-2, -4]), wp(-2.6, -4, [-3.2, -5.6]), wp(-7.2, -5.6, [-9.2, -6.2])],
+    ],
+  },
+  { // 24 — le yacht (trio, exfiltration par la plateforme arrière)
+    name: 'Niveau 24 · Le yacht', short: 'Trois agents : abordage, salon, cabines, passerelle ; fuir par l’arrière',
+    agents: 3, react: 0.85, surprise: 1.3, exec: 12,
+    bounds: [-14, 13, -5, 5],
+    exit: { x: -15.8, z: 0, r: 1.3 },
+    rooms: [
+      { x0: -14, x1: -8, z0: -5, z1: 5, name: 'le pont arrière', floor: 'teck' },
+      { x0: -8, x1: -1, z0: -4, z1: 4, name: 'le salon', floor: 'marbre' },
+      { x0: -1, x1: 4, z0: -4, z1: 4, name: 'la salle à manger', floor: 'parquet' },
+      { x0: 4, x1: 9, z0: -4, z1: 0, name: 'la cuisine', floor: 'carrelage' },
+      { x0: 4, x1: 9, z0: 0, z1: 4, name: 'la cabine du capitaine', floor: 'rouge' },
+      { x0: 9, x1: 13, z0: -3, z1: 3, name: 'la passerelle', floor: 'tole' },
+    ],
+    floors: [{ x0: -20, x1: 18, z0: -10, z1: 10, floor: 'eau', y: -0.004 }],
+    walls: [
+      [-12.75, 5, 2.7, 0.2, 1.1], [-9.25, 5, 2.7, 0.2, 1.1], [-11, -5, 6.2, 0.2, 1.1],          // bastingage
+      [-14, -2.75, 0.2, 4.7, 1.1], [-14, 2.75, 0.2, 4.7, 1.1], [-8, 4.5, 0.2, 1.2, 1.1], [-8, -4.5, 0.2, 1.2, 1.1],
+      seg(-8, -4, -8, -0.5), seg(-8, 0.5, -8, 4),
+      seg(-8, -4, -6, -4), win(-6, -4, -3, -4), seg(-3, -4, 0, -4), win(0, -4, 3, -4), seg(3, -4, 5, -4), win(5, -4, 7, -4), seg(7, -4, 9, -4),
+      seg(-8, 4, -6, 4), win(-6, 4, -3, 4), seg(-3, 4, 0, 4), win(0, 4, 3, 4), seg(3, 4, 5, 4), win(5, 4, 7, 4), seg(7, 4, 9, 4),
+      seg(-1, -4, -1, -1), seg(-1, 1, -1, 4),
+      seg(4, -4, 4, -2.5), seg(4, -1.5, 4, 1.5), seg(4, 2.5, 4, 4),
+      seg(4, 0, 9, 0),
+      seg(9, -4, 9, -2), seg(9, -1, 9, 1), seg(9, 2, 9, 4),
+      seg(9, -3, 10.5, -3), seg(11.5, -3, 13, -3), seg(9, 3, 10.5, 3), seg(11.5, 3, 13, 3),
+      seg(13, -3, 13, -1), win(13, -1, 13, 1), seg(13, 1, 13, 3),
+    ],
+    doors: [
+      { x: -11, z: 5, along: 'x', swing: PI / 2, out: [0, 1], name: 'de la coupée' },
+      { x: -14, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de la plateforme' },
+      { x: 11, z: -3, along: 'x', swing: -PI / 2, out: [0, -1], name: 'bâbord' },
+      { x: 11, z: 3, along: 'x', swing: PI / 2, out: [0, 1], name: 'tribord' },
+      { x: -8, z: 0, along: 'z', swing: PI / 2, out: [-1, 0], name: 'du salon', noReinf: true },
+      { x: 4, z: -2, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de la cuisine', noReinf: true },
+      { x: 4, z: 2, along: 'z', swing: PI / 2, out: [-1, 0], name: 'de la cabine', locked: true, noReinf: true },
+      { x: 9, z: -1.5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'cuisine-passerelle', noReinf: true },
+      { x: 9, z: 1.5, along: 'z', swing: PI / 2, out: [-1, 0], name: 'cabine-passerelle', locked: true, noReinf: true },
+    ],
+    enemies: [
+      { x: 5.8, z: 1.4, face: [5.0, 0.8], guard: true },
+      { x: -12.5, z: 1.5, face: [-11, 5] },
+      { x: -9.5, z: -3.0, face: [-14, 0] },
+      { x: -6.0, z: 1.2, face: [-8, 0] },
+      { x: -2.6, z: 2.6, face: [-1, 0] },
+      { x: 3.0, z: -2.8, face: [4, -2] },
+      { x: 0.0, z: 2.8, face: [-1, 0] },
+      { x: 7.5, z: -1.2, face: [9, -1.5] },
+      { x: 10.5, z: -1.5, face: [11, -3] },
+      { x: 10.5, z: 1.6, face: [11, 3] },
+      { path: [[-13.4, 3.6], [-13.4, -3.6]], speed: 0.8 },
+      { reinf: true }, { reinf: true },
+      { wave: true, after: 2.2, door: 2, from: [11, -5], route: [[11, -3.6], [10.4, -1.8]] },
+      { wave: true, after: 2.8, door: 3, from: [11, 5], route: [[11, 3.6], [10.4, 1.8]] },
+      { wave: true, after: 5.0, door: 0, from: [-11, 7], route: [[-11, 5.6], [-11.2, 3.4]] },
+      { wave: true, after: 5.6, door: 0, from: [-11, 7], route: [[-11, 5.6], [-9.6, 2.6]] },
+    ],
+    hostage: [5.0, 0.8],
+    spots: [[5.0, 0.8, 5.8, 1.4], [5.0, -1.0, 5.8, -1.5], [-7.3, -3.3, -6.6, -2.6], [12.4, -2.4, 11.8, -1.8]],
+    mines: [],
+    props: [{ type: 'baril', x: -13.4, z: -4.4 }, { type: 'caisse', x: -8.7, z: 4.3 }],
+    furniture: [
+      { type: 'transat', x: -12.6, z: -3.0 }, { type: 'transat', x: -11.4, z: -3.0 },
+      { type: 'canape', x: -4.5, z: -3.35 }, { type: 'canape', x: -4.5, z: 3.35, r: 2 }, { type: 'piano', x: -7.55, z: 2.2, r: 1 }, { type: 'comptoir', x: -2.2, z: -2.6, r: 3 },
+      { type: 'table', x: 0.9, z: 0 }, { type: 'table', x: 2.1, z: 0 }, { type: 'chaise', x: 0.9, z: -0.6 }, { type: 'chaise', x: 2.1, z: -0.6 }, { type: 'chaise', x: 0.9, z: 0.6, r: 2 }, { type: 'chaise', x: 2.1, z: 0.6, r: 2 },
+      { type: 'plante', x: -0.5, z: 3.5 }, { type: 'plante', x: 3.5, z: -3.5 },
+      { type: 'frigo', x: 8.5, z: -3.4, r: 3 }, { type: 'cuisiniere', x: 6.0, z: -3.55 },
+      { type: 'lit', x: 7.0, z: 3.3, r: 1 }, { type: 'armoire', x: 4.35, z: 3.4, r: 1 }, { type: 'lavabo', x: 8.6, z: 0.5, r: 3 },
+      { type: 'bureau', x: 12.3, z: 0, r: 3 }, { type: 'chaise', x: 11.65, z: 0, r: 1 },
+    ],
+    spawns: [[-11, 6.6, 0], [-15.6, 0, -PI / 2], [11, 4.6, 0]],
+    plans: [
+      [wp(-11, 6, [-11, 3], true), wp(-11, 4, [-12.5, 1.5]), wp(-9.2, 0.3, [-8, 0]), wp(-7.2, 0, [-6, 1.2]), wp(-6.6, -1.6, [-7.3, -3.3])],
+      [wp(-15, 0, [-12, 0], true), wp(-12.4, 0, [-9.5, -3]), wp(-9.4, 0, [-8, 0]), wp(-7, 0, [-1, 0]), wp(-1, 0, [3, -2.8]), wp(-0.2, -1.4, [3, -2.8]), wp(3.2, -1.6, [4, -2]), wp(5.0, -2.0, [7.5, -1.2])],
+      [wp(11, 4, [11, 1], true), wp(11, 2.2, [10.5, -1.5]), wp(10.2, 1.5, [9, 1.5]), wp(9.6, 1.5, [7, 1.5]), wp(8.2, 1.6, [5, 0.8])],
+    ],
+  },
 ];
 let levelIdx = 0, L = LEVELS[0];
 const team = () => AGENTS.slice(0, L.agents);
@@ -1307,7 +1741,178 @@ const FURNITURE = {
       leaf.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); g.add(leaf);
     }
   } },
+  fauteuil: { w: 0.85, d: 0.85, h: 0.9, hp: 3, cols: [0x8a3b2e, 0x6e2c22, 0xa8513f], dust: 0xb88a7a, build(g) {
+    fbox(g, 0.85, 0.32, 0.85, 0x6e2c22, 0, 0.24, 0);
+    fbox(g, 0.85, 0.55, 0.18, 0x6e2c22, 0, 0.62, -0.33);
+    for (const x of [-0.36, 0.36]) fbox(g, 0.14, 0.32, 0.8, 0x8a3b2e, x, 0.52, 0);
+    fbox(g, 0.56, 0.12, 0.6, 0xa8513f, 0, 0.45, 0.07);
+  } },
+  tele: { w: 1.6, d: 0.45, h: 1.25, hp: 3, cols: [0x2a2420, 0x15171a, 0x3a3f48], dust: 0x8a8070, build(g) {
+    fbox(g, 1.6, 0.5, 0.45, 0x4a3a2c, 0, 0.25, 0);
+    for (const x of [-0.4, 0.4]) fbox(g, 0.7, 0.36, 0.02, 0x3a2e24, x, 0.25, 0.23);
+    fbox(g, 1.25, 0.72, 0.05, 0x15171a, 0, 0.9, -0.05);
+    fbox(g, 1.17, 0.64, 0.01, 0x2b3a52, 0, 0.9, -0.02);
+    fbox(g, 0.3, 0.05, 0.2, 0x15171a, 0, 0.525, -0.05);
+  } },
+  frigo: { w: 0.7, d: 0.7, h: 1.85, hp: 4, cols: [0xe8eaec, 0xc9ccd0, 0x9aa3ad], dust: 0xd8dade, build(g) {
+    fbox(g, 0.7, 1.85, 0.68, 0xdfe2e5, 0, 0.925, -0.01);
+    fbox(g, 0.68, 0.012, 0.02, 0x9aa3ad, 0, 1.2, 0.34);
+    for (const y of [0.7, 1.45]) fbox(g, 0.03, 0.3, 0.04, 0x9aa3ad, 0.28, y, 0.36);
+  } },
+  cuisiniere: { w: 0.7, d: 0.65, h: 0.92, hp: 3, cols: [0xe8eaec, 0x22262c, 0x9aa3ad], dust: 0xc9ccd0, build(g) {
+    fbox(g, 0.7, 0.9, 0.65, 0xdfe2e5, 0, 0.45, 0);
+    fbox(g, 0.7, 0.03, 0.65, 0x22262c, 0, 0.905, 0);
+    for (const [x, z] of [[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.15], [0.17, 0.15]]) fbox(g, 0.18, 0.012, 0.18, 0x3a3f48, x, 0.925, z);
+    fbox(g, 0.55, 0.38, 0.01, 0x22262c, 0, 0.42, 0.33);
+    fbox(g, 0.4, 0.025, 0.03, 0x9aa3ad, 0, 0.66, 0.34);
+  } },
+  billard: { w: 2.3, d: 1.3, h: 0.85, hp: 5, cols: [0x1f6b3a, 0x5a3a20, 0x2c8a4c, 0xf4f0e6], dust: 0x6b8a5a, build(g) {
+    fbox(g, 2.3, 0.14, 1.3, 0x5a3a20, 0, 0.76, 0);
+    fbox(g, 2.06, 0.02, 1.06, 0x1f6b3a, 0, 0.84, 0);
+    for (const [x, z] of [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]]) fbox(g, 0.16, 0.7, 0.16, 0x4a2e18, x, 0.35, z);
+    for (const [x, z, c] of [[0.5, 0, 0xf4f0e6], [-0.4, 0.1, 0xe0b040], [-0.48, -0.06, 0xc0392b], [-0.32, -0.12, 0x2f6fa8]]) fbox(g, 0.06, 0.06, 0.06, c, x, 0.88, z);
+  } },
+  piano: { w: 1.5, d: 0.6, h: 1.3, hp: 5, cols: [0x121316, 0x26282d, 0xf4f0e6], dust: 0x6b6f78, build(g) {
+    fbox(g, 1.5, 1.3, 0.35, 0x121316, 0, 0.65, -0.12);
+    fbox(g, 1.5, 0.08, 0.32, 0x26282d, 0, 0.74, 0.14);
+    fbox(g, 1.4, 0.03, 0.16, 0xf4f0e6, 0, 0.79, 0.2);
+    for (let i = 0; i < 14; i++) fbox(g, 0.04, 0.03, 0.09, 0x121316, -0.63 + i * 0.097, 0.815, 0.17);
+    for (const x of [-0.7, 0.7]) fbox(g, 0.08, 0.7, 0.3, 0x121316, x, 0.35, 0.14);
+  } },
+  baignoire: { w: 0.8, d: 1.7, h: 0.6, hp: 4, cols: [0xf2f2f0, 0xd8dcde, 0x7cc4e0], dust: 0xe8eaec, build(g) {
+    fbox(g, 0.8, 0.55, 1.7, 0xf2f2f0, 0, 0.275, 0);
+    fbox(g, 0.62, 0.02, 1.5, 0x7cc4e0, 0, 0.52, 0);
+    fbox(g, 0.04, 0.25, 0.04, 0xb8bec4, 0, 0.66, -0.78);
+  } },
+  lavabo: { w: 0.6, d: 0.45, h: 0.9, hp: 2, cols: [0xf2f2f0, 0xd8dcde], dust: 0xe8eaec, build(g) {
+    fbox(g, 0.18, 0.78, 0.18, 0xf2f2f0, 0, 0.39, -0.08);
+    fbox(g, 0.6, 0.14, 0.45, 0xf2f2f0, 0, 0.83, 0);
+    fbox(g, 0.42, 0.02, 0.28, 0x9fc4d4, 0, 0.9, 0.03);
+    fbox(g, 0.5, 0.6, 0.02, 0xbfd8e4, 0, 1.4, -0.21);
+  } },
+  etabli: { w: 1.8, d: 0.75, h: 0.92, hp: 4, cols: [0xa0784a, 0x4a5058, 0xd0a030], dust: 0xc9a77c, build(g) {
+    fbox(g, 1.8, 0.08, 0.75, 0xa0784a, 0, 0.88, 0);
+    for (const [x, z] of [[-0.82, -0.3], [0.82, -0.3], [-0.82, 0.3], [0.82, 0.3]]) fbox(g, 0.06, 0.84, 0.06, 0x4a5058, x, 0.42, z);
+    fbox(g, 1.7, 0.04, 0.65, 0x4a5058, 0, 0.2, 0);
+    fbox(g, 0.22, 0.14, 0.18, 0x3a5a8a, 0.7, 0.99, 0.25);
+    fbox(g, 0.4, 0.06, 0.06, 0xd0a030, -0.3, 0.95, 0.1);
+    fbox(g, 1.8, 0.7, 0.03, 0x8a7a5a, 0, 1.3, -0.36);
+  } },
+  rayonnage: { w: 2.0, d: 0.6, h: 2.2, hp: 5, cols: [0x3a6ea8, 0xe07a20, 0x9a6b3f, 0xc9a77c], dust: 0x9aa3ad, build(g) {
+    for (const x of [-0.97, 0.97]) for (const z of [-0.27, 0.27]) fbox(g, 0.06, 2.2, 0.06, 0x3a6ea8, x, 1.1, z);
+    for (const [k, y] of [0.15, 0.85, 1.55, 2.15].entries()) {
+      fbox(g, 2.0, 0.05, 0.6, 0xe07a20, 0, y, 0);
+      if (k === 3) break;
+      for (let i = 0; i < 3; i++) { const h = 0.3 + ((i + k) % 3) * 0.12; fbox(g, 0.5, h, 0.45, i % 2 ? 0xc9a77c : 0x9a6b3f, -0.62 + i * 0.62, y + 0.025 + h / 2, 0); }
+    }
+  } },
+  distributeur: { w: 0.9, d: 0.8, h: 1.85, hp: 4, cols: [0xc0392b, 0x22262c, 0xe0b040], dust: 0xb88a7a, build(g) {
+    fbox(g, 0.9, 1.85, 0.8, 0xc0392b, 0, 0.925, 0);
+    fbox(g, 0.56, 1.2, 0.02, 0x22303a, -0.1, 1.15, 0.41);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) fbox(g, 0.1, 0.16, 0.02, [0xe0b040, 0x3e8a4e, 0x2f6fa8, 0xf4f0e6][(r + c) % 4], -0.31 + c * 0.14, 0.7 + r * 0.28, 0.42);
+    fbox(g, 0.16, 0.5, 0.02, 0x22262c, 0.32, 1.2, 0.41);
+    fbox(g, 0.5, 0.14, 0.02, 0x15171a, -0.1, 0.3, 0.41);
+  } },
+  banc: { w: 1.6, d: 0.4, h: 0.45, hp: 2, cols: [0xa0784a, 0x4a5058], dust: 0xc9a77c, build(g) {
+    fbox(g, 1.6, 0.05, 0.4, 0xa0784a, 0, 0.43, 0);
+    for (const x of [-0.7, 0.7]) fbox(g, 0.06, 0.41, 0.34, 0x4a5058, x, 0.2, 0);
+  } },
+  tonneau: { w: 0.8, d: 0.8, h: 1.0, hp: 3, cols: [0x7a4a26, 0x5a3a20, 0x3a3f48], dust: 0xa07a5a, build(g) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.0, 12), fmat(0x7a4a26)); b.position.y = 0.5; g.add(b);
+    for (const y of [0.12, 0.5, 0.88]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 12), fmat(0x3a3f48)); h.position.y = y; g.add(h); }
+  } },
+  machine: { w: 1.6, d: 1.1, h: 1.6, hp: 6, cols: [0x5a6470, 0xe0b040, 0x22262c, 0x9aa3ad], dust: 0x8a9098, build(g) {
+    fbox(g, 1.6, 0.9, 1.1, 0x5a6470, 0, 0.45, 0);
+    fbox(g, 0.9, 0.7, 0.8, 0x6a7480, -0.25, 1.25, -0.1);
+    fbox(g, 0.12, 0.5, 0.12, 0x9aa3ad, 0.5, 1.15, 0.2);
+    fbox(g, 1.6, 0.06, 0.05, 0xe0b040, 0, 0.88, 0.56);
+    fbox(g, 0.3, 0.22, 0.05, 0x22262c, -0.4, 1.3, 0.31);
+    fbox(g, 0.05, 0.05, 0.02, 0xef4444, -0.47, 1.33, 0.34); fbox(g, 0.05, 0.05, 0.02, 0x4ade80, -0.33, 1.33, 0.34);
+  } },
+  comptoir: { w: 2.4, d: 0.7, h: 1.1, hp: 5, cols: [0x3a2a1e, 0x5a3a20, 0xc9a77c], dust: 0xa07a5a, build(g) {
+    fbox(g, 2.4, 1.02, 0.6, 0x3a2a1e, 0, 0.51, -0.05);
+    fbox(g, 2.5, 0.06, 0.7, 0x8a5a36, 0, 1.06, 0);
+    for (let i = 0; i < 5; i++) fbox(g, 0.02, 0.9, 0.01, 0x5a3a20, -1.0 + i * 0.5, 0.5, 0.255);
+  } },
+  tabouret: { w: 0.4, d: 0.4, h: 0.75, hp: 1, cols: [0x3a3f48, 0x8a3b2e], dust: 0x8a8070, build(g) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), fmat(0x8a3b2e)); s.position.y = 0.73; g.add(s);
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), fmat(0x3a3f48)); p.position.y = 0.35; g.add(p);
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.03, 10), fmat(0x3a3f48)); f.position.y = 0.015; g.add(f);
+  } },
+  casier: { w: 1.2, d: 0.5, h: 1.9, hp: 4, cols: [0x6a8aa8, 0x4a6a88, 0x22262c], dust: 0x9aa3ad, build(g) {
+    fbox(g, 1.2, 1.9, 0.48, 0x4a6a88, 0, 0.95, -0.01);
+    for (let i = 0; i < 4; i++) {
+      fbox(g, 0.27, 1.8, 0.02, 0x6a8aa8, -0.45 + i * 0.3, 0.95, 0.24);
+      for (let k = 0; k < 3; k++) fbox(g, 0.16, 0.012, 0.01, 0x22262c, -0.45 + i * 0.3, 1.6 + k * 0.04, 0.255);
+      fbox(g, 0.03, 0.08, 0.02, 0xc9ccd0, -0.36 + i * 0.3, 1.0, 0.26);
+    }
+  } },
+  transat: { w: 0.7, d: 1.9, h: 0.6, hp: 2, cols: [0xf4f0e6, 0x3a8ab8, 0x9aa3ad], dust: 0xd8dcde, build(g) {
+    fbox(g, 0.7, 0.08, 1.4, 0x3a8ab8, 0, 0.3, 0.25);
+    const back = fbox(g, 0.7, 0.08, 0.6, 0x3a8ab8, 0, 0.48, -0.65); back.rotation.x = -0.6;
+    for (const [x, z] of [[-0.3, 0.85], [0.3, 0.85], [-0.3, -0.4], [0.3, -0.4]]) fbox(g, 0.04, 0.28, 0.04, 0x9aa3ad, x, 0.14, z);
+  } },
+  tapis: { w: 0.8, d: 1.8, h: 1.3, hp: 4, cols: [0x22262c, 0x3a3f48, 0x9aa3ad], dust: 0x6b6f78, build(g) {
+    fbox(g, 0.8, 0.2, 1.8, 0x3a3f48, 0, 0.1, 0);
+    fbox(g, 0.6, 0.02, 1.6, 0x15171a, 0, 0.21, 0.05);
+    for (const x of [-0.37, 0.37]) fbox(g, 0.05, 1.1, 0.05, 0x9aa3ad, x, 0.75, -0.8);
+    fbox(g, 0.8, 0.25, 0.2, 0x22262c, 0, 1.25, -0.78);
+  } },
+  tableau: { w: 1.6, d: 0.5, h: 1.8, hp: 2, cols: [0xf4f4f4, 0x9aa3ad, 0x2f6fa8], dust: 0xd8dcde, build(g) {
+    fbox(g, 1.6, 1.0, 0.04, 0xf4f4f4, 0, 1.25, 0);
+    fbox(g, 1.64, 0.04, 0.08, 0x9aa3ad, 0, 0.74, 0.02);
+    for (const x of [-0.75, 0.75]) { fbox(g, 0.04, 1.75, 0.04, 0x9aa3ad, x, 0.875, -0.03); fbox(g, 0.04, 0.04, 0.5, 0x9aa3ad, x, 0.02, 0); }
+    fbox(g, 0.6, 0.02, 0.01, 0x2f6fa8, -0.3, 1.45, 0.025); fbox(g, 0.4, 0.02, 0.01, 0xc0392b, 0.2, 1.2, 0.025);
+  } },
 };
+// ---- sols : un revêtement par pièce (parquet, carrelage, moquette…), dessiné une fois sur un canvas
+const FLOOR_TEX = {};
+const FLOORS = {
+  parquet: { c: '#6e4a2e', m: 1, draw(g, S) { for (let i = 0; i < 8; i++) { g.fillStyle = ['#7a5232', '#6a4428', '#83593a', '#5e3c22'][i % 4]; g.fillRect(0, i * S / 8, S, S / 8 - 2); const o = ((i * 97) % 5) * S / 5; g.fillStyle = '#3a2614'; g.fillRect(o, i * S / 8, 2, S / 8); } } },
+  teck: { c: '#8a6a44', m: 1, draw(g, S) { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#9a7850' : '#8a6a44'; g.fillRect(i * S / 12, 0, S / 12 - 3, S); g.fillStyle = '#2a2018'; g.fillRect(i * S / 12 + S / 12 - 3, 0, 3, S); } } },
+  carrelage: { c: '#c8ccd0', m: 2, draw(g, S) { g.fillStyle = '#d8dcde'; g.fillRect(0, 0, S, S); g.fillStyle = '#9aa3ad'; for (let i = 0; i <= 4; i++) { g.fillRect(i * S / 4 - 1, 0, 3, S); g.fillRect(0, i * S / 4 - 1, S, 3); } } },
+  bleu: { c: '#5a8aa8', m: 2, draw(g, S) { g.fillStyle = '#6a9ab8'; g.fillRect(0, 0, S, S); g.fillStyle = '#e8f0f4'; for (let i = 0; i <= 8; i++) { g.fillRect(i * S / 8 - 1, 0, 2, S); g.fillRect(0, i * S / 8 - 1, S, 2); } } },
+  damier: { c: '#808080', m: 2, draw(g, S) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#1c1c1e' : '#e8e4da'; g.fillRect(i * S / 4, j * S / 4, S / 4, S / 4); } } },
+  moquette: { c: '#4a3a5a', m: 1, noise: 26, draw(g, S) { g.fillStyle = '#4a3a5a'; g.fillRect(0, 0, S, S); } },
+  rouge: { c: '#6e2c2a', m: 1, noise: 22, draw(g, S) { g.fillStyle = '#6e2c2a'; g.fillRect(0, 0, S, S); g.strokeStyle = '#a8843a'; g.lineWidth = 6; g.strokeRect(14, 14, S - 28, S - 28); } },
+  vert: { c: '#2e5a3a', m: 1, noise: 22, draw(g, S) { g.fillStyle = '#2e5a3a'; g.fillRect(0, 0, S, S); } },
+  beton: { c: '#7a7e84', m: 0.5, noise: 30, draw(g, S) { g.fillStyle = '#74787e'; g.fillRect(0, 0, S, S); g.fillStyle = '#5a5e64'; g.fillRect(0, S / 2 - 1, S, 2); g.fillRect(S / 2 - 1, 0, 2, S); } },
+  tole: { c: '#5a6068', m: 2, draw(g, S) { g.fillStyle = '#5a6068'; g.fillRect(0, 0, S, S); g.fillStyle = '#7a828c'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.save(); g.translate((i + 0.5 + (j % 2) * 0.5) * S / 8, (j + 0.5) * S / 8); g.rotate(j % 2 ? 0.7 : -0.7); g.fillRect(-9, -2, 18, 4); g.restore(); } } },
+  lino: { c: '#8aa0a0', m: 1, noise: 14, draw(g, S) { g.fillStyle = '#8aa8a4'; g.fillRect(0, 0, S, S); g.fillStyle = '#9ab8b4'; for (let i = 0; i < 30; i++) g.fillRect((i * 83) % S, (i * 151) % S, 6, 6); } },
+  tomettes: { c: '#9a5a3a', m: 2, draw(g, S) { g.fillStyle = '#5a3a2a'; g.fillRect(0, 0, S, S); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = ['#a8603e', '#9a5434', '#b06a46'][(i * 3 + j) % 3]; g.fillRect(i * S / 4 + 3, j * S / 4 + 3, S / 4 - 6, S / 4 - 6); } } },
+  marbre: { c: '#d8d4cc', m: 1, draw(g, S) { g.fillStyle = '#e2ded6'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(120,110,100,0.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(0, (i * 47) % S); g.bezierCurveTo(S * 0.3, (i * 91) % S, S * 0.6, (i * 37) % S, S, (i * 71) % S); g.stroke(); } g.fillStyle = '#b8b0a4'; g.fillRect(0, 0, S, 2); g.fillRect(0, 0, 2, S); } },
+  caoutchouc: { c: '#2a2e34', m: 1, noise: 18, draw(g, S) { g.fillStyle = '#2a2e34'; g.fillRect(0, 0, S, S); g.fillStyle = '#e0b040'; g.fillRect(0, 0, S, 4); } },
+  eau: { c: '#2a7ab0', m: 0.5, draw(g, S) { g.fillStyle = '#2a86b8'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(220,245,255,0.35)'; g.lineWidth = 3; for (let i = 0; i < 9; i++) { g.beginPath(); for (let x = 0; x <= S; x += 16) g.lineTo(x, (i + 0.5) * S / 9 + Math.sin(x * 0.05 + i) * 5); g.stroke(); } } },
+  bitume: { c: '#3a3c40', m: 0.5, noise: 30, draw(g, S) { g.fillStyle = '#3a3c40'; g.fillRect(0, 0, S, S); g.fillStyle = '#e0b040'; g.fillRect(S / 2 - 6, 0, 12, S / 2); } },
+  herbe: { c: '#3a5a2e', m: 0.5, noise: 36, draw(g, S) { g.fillStyle = '#3e6a30'; g.fillRect(0, 0, S, S); } },
+  gravier: { c: '#8a8278', m: 1, noise: 50, draw(g, S) { g.fillStyle = '#8a8278'; g.fillRect(0, 0, S, S); } },
+};
+function floorTexture(kind) {
+  if (FLOOR_TEX[kind]) return FLOOR_TEX[kind];
+  const F = FLOORS[kind], S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  F.draw(g, S);
+  if (F.noise) { const r = mulberry32(kind.length * 7919); for (let i = 0; i < 2600; i++) { const v = (r() - 0.5) * F.noise; g.fillStyle = v > 0 ? `rgba(255,255,255,${v / 255})` : `rgba(0,0,0,${-v / 255})`; g.fillRect(r() * S, r() * S, 2, 2); } }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (FLOOR_TEX[kind] = t);
+}
+let floorMeshes = [];
+function buildFloors() {
+  floorMeshes = [];
+  const list = (L.rooms || []).filter((r) => r.floor).concat(L.floors || []);
+  list.forEach((r, k) => {
+    const F = FLOORS[r.floor]; if (!F) return;
+    const w = r.x1 - r.x0, d = r.z1 - r.z0, t = floorTexture(r.floor).clone();
+    t.needsUpdate = true; t.repeat.set(w * F.m, d * F.m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.4, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set((r.x0 + r.x1) / 2, (r.y || 0) + 0.007 + k * 0.0004, (r.z0 + r.z1) / 2);
+    m.renderOrder = 1;
+    levelGroup.add(m); floorMeshes.push(m);
+  });
+}
 function buildLevelGeometry() {
   const [x0, x1, z0, z1] = L.bounds, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0x06263a, transparent: true, opacity: 0.6 }));
@@ -1320,8 +1925,10 @@ function buildLevelGeometry() {
   scan.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.4, D + 0.4)), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.5 })));
   levelGroup.add(inner, grid, scan);
   floorRefs = { inner, grid };
+  buildFloors();
   wallPieces = []; wallMeshes = []; wallBoxes = [];
   buildWalls();
+  buildGlasses();
   doors = L.doors.map((d) => {
     const pivot = new THREE.Group();
     const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), d.locked ? 0xef4444 : 0xfb923c, d.locked ? 0.2 : 0.14);
@@ -1494,8 +2101,52 @@ function addWallPiece(cx, cz, sx, sz, y0, y1, low) {
 function buildWalls() {
   for (const p of wallPieces) { levelGroup.remove(p.mesh); p.mesh.geometry.dispose(); }
   wallPieces = []; wallMeshes = []; wallBoxes = [];
-  for (const [wx, wz, sx, sz, h] of L.walls) addWallPiece(wx, wz, sx, sz, 0, h, h < 2);
+  for (const w of L.walls) {
+    if (w.win) {
+      const [cx, cz, sx, sz] = seg(w.x1, w.z1, w.x2, w.z2);
+      addWallPiece(cx, cz, sx, sz, 0, SILL, true);
+      addWallPiece(cx, cz, sx, sz, LINTEL, WALL_H, false);
+      continue;
+    }
+    const [wx, wz, sx, sz, h] = w;
+    addWallPiece(wx, wz, sx, sz, 0, h, h < 2);
+  }
   wallsDirty = false;
+}
+// vitres : purement visuelles, elles volent en éclats au premier projectile qui les traverse
+const SILL = 0.95, LINTEL = 2.05;
+let glasses = [];
+const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+function buildGlasses() {
+  glasses = [];
+  for (const w of L.walls) {
+    if (!w.win) continue;
+    const alongX = Math.abs(w.x2 - w.x1) > Math.abs(w.z2 - w.z1);
+    const len = alongX ? Math.abs(w.x2 - w.x1) : Math.abs(w.z2 - w.z1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, LINTEL - SILL), glassMat);
+    m.position.set((w.x1 + w.x2) / 2, (SILL + LINTEL) / 2, (w.z1 + w.z2) / 2);
+    if (!alongX) m.rotation.y = Math.PI / 2;
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.5 }));
+    m.add(frame);
+    levelGroup.add(m);
+    glasses.push({ alongX, c: alongX ? w.z1 : w.x1, a0: Math.min(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), a1: Math.max(alongX ? w.x1 : w.z1, alongX ? w.x2 : w.z2), mesh: m, broken: false });
+  }
+}
+function glassCheck(p, d, len) {
+  for (const gl of glasses) {
+    if (gl.broken) continue;
+    const dc = gl.alongX ? d.z : d.x;
+    if (Math.abs(dc) < 1e-6) continue;
+    const t = (gl.c - (gl.alongX ? p.z : p.x)) / dc;
+    if (t < 0 || t > len) continue;
+    const a = (gl.alongX ? p.x : p.z) + (gl.alongX ? d.x : d.z) * t, y = p.y + d.y * t;
+    if (a < gl.a0 || a > gl.a1 || y < SILL || y > LINTEL) continue;
+    gl.broken = true; gl.mesh.visible = false;
+    const at = p.clone().addScaledVector(d, t);
+    const n = gl.alongX ? new V3(0, 0, Math.sign(d.z)) : new V3(Math.sign(d.x), 0, 0);
+    PFX.rubble(at, n, [0xcfeeff, 0xe8f8ff, 0x9fdcff, 0xffffff]);
+    sfx.glass(at);
+  }
 }
 function removeWallPiece(p) {
   levelGroup.remove(p.mesh); p.mesh.geometry.dispose();
@@ -1554,6 +2205,7 @@ function damageDoor(d, at, dir) {
   sfx.crash(c);
 }
 function applyLook() {
+  for (const f of floorMeshes) { f.material.opacity = xray ? 0.55 : 1; f.material.transparent = xray; f.material.needsUpdate = true; }
   for (const w of wallMeshes) setSolid(w, !xray, 0x031520);
   for (const d of doors) setSolid(d.mesh, !xray, 0x2a1406);   // ouverte ou fermée, une porte reste opaque pendant l'assaut
 }
@@ -2358,6 +3010,7 @@ const sfx = {
   crash: (pos) => play('wood', { pos, gain: 0.9, rate: 0.75 }) || (noise(1400, 0.8, 0.3), noise(300, 0.6, 0.25)),
   thwack: (pos) => play('wood', { pos, gain: 0.7 }) || (noise(700, 0.7, 0.12), beep(140, 0.12, 0.2, 'triangle')),
   metal: (pos) => play('metal', { pos, gain: 0.6 }),
+  glass: (pos) => { play('ric', { pos, gain: 0.5, rate: 2.2 }); play('metal', { pos, gain: 0.35, rate: 1.9 }) || noise(6000, 0.4, 0.2, 'highpass'); },
   whoosh: () => noise(1800, 0.25, 0.25, 'bandpass'),
   hurt: () => { if (!play('hit', { gain: 0.9, rate: 0.85, wet: 0 })) noise(400, 0.6, 0.15); beep(160, 0.2, 0.15, 'sawtooth'); },
   win: () => { beep(988, 0.1); setTimeout(() => beep(1319, 0.1), 110); setTimeout(() => beep(1976, 0.25), 220); },
@@ -2755,15 +3408,17 @@ function drawPanel() {
   g.strokeStyle = 'rgba(34,211,238,0.6)'; g.lineWidth = 4; g.stroke();
   g.fillStyle = '#ffffff'; g.font = 'bold 44px system-ui'; g.textBaseline = 'alphabetic';
   g.fillText(`PLAN D’ASSAUT — ${L.name}`, 36, 70, W - 72);
-  const bw = (W - 72 - (LEVELS.length - 1) * 14) / LEVELS.length;
+  // sélecteur de niveau : deux rangées de boutons
+  const perRow = Math.ceil(LEVELS.length / 2), bw = (W - 72 - (perRow - 1) * 10) / perRow;
   LEVELS.forEach((lv, n) => {
-    btn(36 + n * (bw + 14), 96, bw, 58, LEVELS.length > 7 ? `${n + 1}` : LEVELS.length > 5 ? `Niv. ${n + 1}` : `Niveau ${n + 1}`, `level:${n}`, { on: n === levelIdx, font: LEVELS.length > 7 ? 'bold 30px system-ui' : 'bold 26px system-ui' });
+    const row = Math.floor(n / perRow), col = n % perRow;
+    btn(36 + col * (bw + 10), 88 + row * 50, bw, 42, `${n + 1}`, `level:${n}`, { on: n === levelIdx, font: 'bold 24px system-ui' });
   });
   g.fillStyle = '#8fb3c4'; g.font = '24px system-ui';
-  g.fillText(`${L.short} — choisissez un agent, puis tracez son chemin.`, 36, 192, W - 72);
-  let y = 214;
+  g.fillText(`${L.short} — choisissez un agent, puis tracez son chemin.`, 36, 214, W - 72);
+  let y = 232;
   team().forEach((ag, i) => {
-    const sel = i === selected, H = 300;
+    const sel = i === selected, H = 282;
     g.fillStyle = sel ? 'rgba(34,211,238,0.10)' : 'rgba(255,255,255,0.03)';
     g.beginPath(); g.roundRect(24, y, W - 48, H, 20); g.fill();
     g.strokeStyle = sel ? ag.css : 'rgba(255,255,255,0.15)'; g.lineWidth = sel ? 6 : 2; g.stroke();
@@ -2777,8 +3432,8 @@ function drawPanel() {
     const lines = describePlan(i);
     g.font = '24px system-ui';
     if (!lines.length) { g.fillStyle = '#6f8a99'; g.fillText('Aucun ordre : touchez la maquette pour tracer son chemin.', 48, y + 136, W - 100); }
-    lines.slice(0, 6).forEach((l, k) => { g.fillStyle = l.includes('⚠') ? '#ff6b6b' : l.startsWith('    ') ? '#bdf4ff' : '#e6f7ff'; g.fillText(l, 48, y + 128 + k * 30, W - 100); });
-    if (lines.length > 6) { g.fillStyle = '#6f8a99'; g.fillText(`… et ${lines.length - 6} autre(s)`, 48, y + 128 + 6 * 30, W - 100); }
+    lines.slice(0, 5).forEach((l, k) => { g.fillStyle = l.includes('⚠') ? '#ff6b6b' : l.startsWith('    ') ? '#bdf4ff' : '#e6f7ff'; g.fillText(l, 48, y + 128 + k * 30, W - 100); });
+    if (lines.length > 5) { g.fillStyle = '#6f8a99'; g.fillText(`… et ${lines.length - 5} autre(s)`, 48, y + 128 + 5 * 30, W - 100); }
     btn(W - 330, y + 24, 140, 50, playAs === i ? '● JOUÉ' : 'Jouer', `play:${i}`, { stroke: ag.css, on: playAs === i, font: 'bold 24px system-ui' });
     btn(W - 176, y + 24, 128, 50, 'Effacer', `clear:${i}`, { stroke: '#64748b', font: '24px system-ui' });
     y += H + 16;
@@ -2869,6 +3524,7 @@ function resetWorld(seed) {
     if (d.lockMesh) d.lockMesh.visible = true;
   }
   if (wallsDirty) buildWalls();
+  for (const gl of glasses) { gl.broken = false; gl.mesh.visible = true; }
   for (const m of mines) { m.alive = true; m.g.visible = true; }
   for (const c of charges) c.mesh.parent && c.mesh.parent.remove(c.mesh);
   charges = []; chargeQueued = null; freeQueued = false;
@@ -3432,6 +4088,7 @@ function updateBullets() {
     _bd.copy(b.v).normalize();
     let best = len, hit = null, normal = null, hitDoor = null;
     const wh = wallHit(b.p, _bd, len);
+    if (glasses.length) glassCheck(b.p, _bd, wh ? wh.distance : len);
     let hitWall = null;
     if (wh) { best = wh.distance; hit = wh.object.userData.prop || 'wall'; hitDoor = wh.object.userData.door || null; hitWall = wh.object.userData.wall || null; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
     if (b.team === 'agent') {
@@ -4664,6 +5321,18 @@ window.__breach = {
     }
     for (const m of mines) { const b = inBox(m.x, m.z, 0.1); if (b.length) out.push(['mine', m.x, m.z, b]); }
     for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) { const a = props[i].box, b = props[j].box; if (a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ) out.push(['chevauchement', props[i].type, props[j].type]); }
+    const inWall = (x, z, m = 0) => wallBoxes.some((w) => x > w.minX - m && x < w.maxX + m && z > w.minZ - m && z < w.maxZ + m);
+    for (const d of doors) {
+      if (inWall(d.x, d.z)) out.push(['porte murée', d.name]);
+      const nx = d.along === 'x' ? 0 : 1, nz = d.along === 'x' ? 1 : 0;
+      const ra = roomOf(d.x + nx * 0.6, d.z + nz * 0.6), rb = roomOf(d.x - nx * 0.6, d.z - nz * 0.6);
+      if (ra === rb) out.push(['porte dans une seule pièce', d.name]);
+      for (const sgn of [1, -1]) { const b = inBox(d.x + nx * 0.7 * sgn, d.z + nz * 0.7 * sgn, 0.15); if (b.length) out.push(['porte bloquée', d.name, b]); }
+      const ex = d.along === 'x' ? 0.75 : 0, ez = d.along === 'x' ? 0 : 0.75;
+      if (!inWall(d.x + ex, d.z + ez, 0.05) || !inWall(d.x - ex, d.z - ez, 0.05)) out.push(['porte sans mur autour', d.name]);
+    }
+    for (const e of enemies) if (!e.reinf && !e.pts) { const x = e.home ? e.home[0] : e.x, z = e.home ? e.home[1] : e.z; if (inWall(x, z, 0.3)) out.push(['ennemi dans un mur', x, z]); if (roomOf(x, z) < 0) out.push(['ennemi dehors', x, z]); }
+    for (const sp of L.spots || []) for (const [x, z] of [[sp[0], sp[1]], [sp[2], sp[3]]]) if (inWall(x, z, 0.3)) out.push(['cachette dans un mur', sp]);
     for (const p of props) for (const w of wallBoxes) if (p.box.minX < w.maxX && w.minX < p.box.maxX && p.box.minZ < w.maxZ && w.minZ < p.box.maxZ) out.push(['mur', p.type, p.x, p.z]);
     return out;
   },

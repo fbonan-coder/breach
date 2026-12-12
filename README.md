@@ -92,3 +92,16 @@ npm run build   # src/main.js + template.html → docs/index.html
 ## État
 
 Prototype jouable. Prochaines étapes : test de la maquette dans le Quest, option « prendre la place » d'un agent pour enregistrer son passage, réglage de la difficulté.
+
+## Niveaux 19 à 24 : des lieux variés
+
+Pas de grands couloirs : les pièces donnent les unes sur les autres, et dans un même niveau aucune pièce ne se ressemble.
+
+- 19 · La villa (seul) : salon, cuisine, garage, chambre, salle de bains, bureau, buanderie.
+- 20 · Le club de jazz (deux agents) : salle de concert avec scène, bar, billard, cave à vin, loges.
+- 21 · L’usine (trois agents, exfiltration) : atelier à piliers, entrepôt, quai de chargement, salle de pause, bureau, vestiaires.
+- 22 · Le spa (seul, deux otages) : piscine, hammam, massage, salle de sport, vestiaires, accueil, salle de repos.
+- 23 · L’école (deux agents, exfiltration) : classe, gymnase, cantine, préau, bureau du directeur, salle des profs, bibliothèque.
+- 24 · Le yacht (trois agents, exfiltration par la plateforme arrière) : pont arrière avec bastingage, salon, salle à manger, cuisine, cabine, passerelle, sur l’eau.
+
+Nouveautés : un revêtement de sol par pièce (parquet, carrelage, damier, moquette, béton, tôle, tomettes, marbre, lino, caoutchouc, teck…), des fenêtres vitrées (on voit et on tire au travers, la vitre éclate, on ne passe pas), et 21 nouveaux meubles destructibles : fauteuil, télé, frigo, cuisinière, billard, piano, baignoire, lavabo, établi, rayonnage, distributeur, banc, tonneau, machine, comptoir, tabouret, casiers, transat, tapis de course, tableau blanc.
