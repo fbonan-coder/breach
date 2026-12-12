@@ -31,6 +31,14 @@ Le jeu tient dans un seul fichier : `docs/index.html` (three.js + WebXR), publi�
 
 Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière lui et dans ses pas. Il faut le ramener vivant jusqu'à la zone d'extraction verte. En chemin, les ennemis peuvent le prendre pour cible (après les agents), il peut sauter sur une mine, et si son guide tombe il suit l'agent le plus proche. 8 : l'appartement (seul, sortie par l'entrée, renforts dans le dos) ; 9 : sortie de secours au nord, verrouillée ; 10 : l'ambassade, trois agents.
 
+## Cachettes, otages multiples, maquette sans ennemis
+
+- La maquette de préparation ne montre plus ni les ennemis ni les otages : on planifie sans savoir exactement où ils sont.
+- Dans chaque niveau, l'otage (et son garde) est placé dans une cachette tirée au hasard à chaque partie parmi deux ou trois possibles (le tirage suit la graine de la partie, donc la rediffusion est identique).
+- Des portes verrouillées ont été ajoutées sur des pièces qui ne contiennent pas forcément l'otage (niveaux 7 à 13).
+- Niveaux 14 et 15 (plus durs) : deux otages, chacun avec son garde, cachés parmi cinq ou six pièces dont plusieurs verrouillées. 14 : la clinique (deux agents, libérer les deux) ; 15 : le casino (trois agents, exfiltrer les deux sous alarme, contre-attaque). Les otages libérés se suivent en file derrière leur libérateur.
+- L'écran d'accueil ne contient plus d'instructions.
+
 ## Alarme (niveaux 8 à 13)
 
 Dans les niveaux d'exfiltration, libérer l'otage déclenche l'alarme : les lumières s'éteignent, des gyrophares rouges tournent dans chaque pièce (éclats et faisceaux qui balaient les murs, ombres qui tournent), la sirène hurle et tout le bâtiment passe en alerte. C'est l'alarme qui appelle les nouveaux ennemis (2 dans les niveaux 8 à 10, 3 à 6 dans les niveaux 11 à 13).
