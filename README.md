@@ -39,6 +39,10 @@ Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière l
 - Niveaux 14 et 15 (plus durs) : deux otages, chacun avec son garde, cachés parmi cinq ou six pièces dont plusieurs verrouillées. 14 : la clinique (deux agents, libérer les deux) ; 15 : le casino (trois agents, exfiltrer les deux sous alarme, contre-attaque). Les otages libérés se suivent en file derrière leur libérateur.
 - L'écran d'accueil ne contient plus d'instructions.
 
+## Niveaux 16 et 17
+
+16 : la banque (deux agents, deux otages parmi six cachettes, coffre-fort et sécurité verrouillés, exfiltration sous alarme, 5 arrivants). 17 : la prison (trois agents, huit cellules et pièces dont six verrouillées, deux otages, coursive mitraillée par 6 arrivants des deux bouts puis par la sortie). Ennemis plus vifs et gardes plus pressés (9 s puis 8 s).
+
 ## Alarme (niveaux 8 à 13)
 
 Dans les niveaux d'exfiltration, libérer l'otage déclenche l'alarme : les lumières s'éteignent, des gyrophares rouges tournent dans chaque pièce (éclats et faisceaux qui balaient les murs, ombres qui tournent), la sirène hurle et tout le bâtiment passe en alerte. C'est l'alarme qui appelle les nouveaux ennemis (2 dans les niveaux 8 à 10, 3 à 6 dans les niveaux 11 à 13).
