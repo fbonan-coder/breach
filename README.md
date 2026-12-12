@@ -115,10 +115,11 @@ Chaque niveau cache des caissettes dorées (de 1 à 8, le long des murs, toujour
 
 L’argent des caissettes et la prime de mission (40 € + 10 € par numéro de niveau, si l’otage est ramené) s’ajoutent à votre solde quand vous jouez un agent. Le solde et vos achats sont gardés dans le navigateur.
 
-La boutique (bouton à côté de « Observer seulement ») vend :
-- armes : revolvers (balles très rapides), pistolets-mitrailleurs (rafale gâchette maintenue), fusils à pompe (6 plombs), pistolets laser ;
-- équipement : gilet pare-balles (4 vies), chargeurs étendus (+50 %), grenade flash en plus ;
-- tenues pour toute l’équipe : commando de nuit, camouflage, arctique, costume trois-pièces, néon, plaqué or.
+La boutique (bouton à côté de « Observer seulement ») a quatre onglets :
+- Armes (10) : revolvers, pistolets-mitrailleurs, fusils à pompe, pistolets laser, lanceurs de paintball, magnums, canons sciés, micro-Uzis, pistolets à plasma, fusils à impulsion ;
+- Peintures (9) des pistolets que vous tenez : noir mat, chrome, or, rose bonbon, vert camouflage, rouge carmin, vert néon, blanc arctique, violet galaxie ;
+- Équipement : gilet pare-balles (4 vies), chargeurs étendus (+50 %), grenade flash en plus ;
+- Tenues (14) pour toute l’équipe : commando de nuit, camouflage, arctique, costume, néon, plaqué or, rouge pompier, bleu marine, désert, violet, corail, tout blanc, rose, kaki.
 
 ## Partout : ramener l’otage
 

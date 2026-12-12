@@ -50,6 +50,25 @@ const WEAPONS = {
   rafale: { name: 'Pistolets-mitrailleurs', desc: '16 balles, gâchette maintenue : rafale', price: 250, mag: 16, reload: 1.5, speed: 38, pellets: 1, auto: 8 },
   pompe: { name: 'Fusils à pompe', desc: '4 cartouches, 6 plombs dispersés', price: 350, mag: 4, reload: 1.7, speed: 32, pellets: 6, spread: 0.075 },
   laser: { name: 'Pistolets laser', desc: '12 tirs quasi instantanés', price: 450, mag: 12, reload: 1.2, speed: 120, pellets: 1, color: 0x22d3ee },
+  paintball: { name: 'Lanceurs de paintball', desc: '20 billes orange en rafale lente', price: 200, mag: 20, reload: 1.3, speed: 30, pellets: 1, auto: 5, color: 0xff7a1a },
+  magnums: { name: 'Magnums', desc: '7 balles lourdes et rapides', price: 300, mag: 7, reload: 1.4, speed: 60, pellets: 1, color: 0xffb020 },
+  scies: { name: 'Canons sciés', desc: '2 cartouches, 9 plombs très dispersés', price: 300, mag: 2, reload: 1.3, speed: 30, pellets: 9, spread: 0.11 },
+  uzis: { name: 'Micro-Uzis', desc: '24 balles, rafale très rapide, imprécise', price: 400, mag: 24, reload: 1.6, speed: 38, pellets: 1, auto: 12, spread: 0.03 },
+  plasma: { name: 'Pistolets à plasma', desc: '10 tirs violets, rafale lente', price: 550, mag: 10, reload: 1.1, speed: 50, pellets: 1, auto: 4, color: 0xd946ef },
+  rail: { name: 'Fusils à impulsion', desc: '3 tirs instantanés, rechargement long', price: 700, mag: 3, reload: 2.0, speed: 220, pellets: 1, color: 0xf0f9ff },
+};
+// peintures des pistolets que vous tenez (visuel seulement)
+const PAINTS = {
+  holo: { name: 'Hologramme', price: 0, c: 0x67e8f9, op: 0.25 },
+  noir: { name: 'Noir mat', price: 60, c: 0x1c1f24, op: 0.95 },
+  chrome: { name: 'Chrome', price: 120, c: 0xc8d0da, op: 0.95 },
+  or: { name: 'Or', price: 250, c: 0xe0b040, op: 0.95 },
+  rose: { name: 'Rose bonbon', price: 100, c: 0xff6fb5, op: 0.9 },
+  camo: { name: 'Vert camouflage', price: 100, c: 0x4a6a30, op: 0.95 },
+  carmin: { name: 'Rouge carmin', price: 100, c: 0xb3122e, op: 0.95 },
+  neon: { name: 'Vert néon', price: 150, c: 0x39ff14, op: 0.6 },
+  arctique: { name: 'Blanc arctique', price: 120, c: 0xf2f6fa, op: 0.95 },
+  violet: { name: 'Violet galaxie', price: 180, c: 0x7c3aed, op: 0.85 },
 };
 const GEAR = {
   gilet: { name: 'Gilet pare-balles', desc: 'encaisse une balle de plus (4 vies)', price: 200 },
@@ -64,9 +83,17 @@ const OUTFITS = {
   costume: { name: 'Costume trois-pièces', price: 180, c: [0x1c2230, 0xe8e4da] },
   neon: { name: 'Néon', price: 220, c: [0x101018, 0xff2fd0] },
   or: { name: 'Plaqué or', price: 500, c: [0x6a5420, 0xd4a83a] },
+  pompier: { name: 'Rouge pompier', price: 100, c: [0x2a2c30, 0xc0281e] },
+  marine: { name: 'Bleu marine', price: 90, c: [0x16213a, 0x2f5a9a] },
+  desert: { name: 'Désert', price: 110, c: [0x8a7550, 0xc9a77c] },
+  violet: { name: 'Violet', price: 130, c: [0x241838, 0x7c3aed] },
+  corail: { name: 'Corail', price: 130, c: [0x30343a, 0xff7a5c] },
+  blanc: { name: 'Tout blanc', price: 160, c: [0xdfe3e8, 0xf7f8fa] },
+  rose: { name: 'Rose', price: 140, c: [0x3a2430, 0xff8fc8] },
+  kaki: { name: 'Kaki', price: 90, c: [0x3e4230, 0x737a4a] },
 };
 const SAVE = (() => {
-  const d = { money: 0, owned: ['pistolets', 'standard'], weapon: 'pistolets', outfit: 'standard', gear: {} };
+  const d = { money: 0, owned: ['pistolets', 'standard', 'p:holo'], weapon: 'pistolets', outfit: 'standard', paint: 'holo', gear: {} };
   try { const j = JSON.parse(localStorage.getItem('breach_save') || 'null'); if (j) Object.assign(d, j); } catch (_) { /* stockage indisponible */ }
   return d;
 })();
@@ -2493,6 +2520,14 @@ function makeGun(color = 0x67e8f9) {
   g.add(sil); g.userData.sil = sil;
   return g;
 }
+function applyPaint() {
+  const p = PAINTS[SAVE.paint] || PAINTS.holo;
+  for (const gm of [gunModel, gunModelL]) for (const m of gm.children) {
+    if (m === gm.userData.sil || !m.material) continue;
+    m.material.color.setHex(p.c); m.material.opacity = p.op; m.material.depthWrite = p.op > 0.8;
+    for (const e of m.children) if (e.material) e.material.color.setHex(p.op > 0.8 ? 0x0b0d10 : p.c);
+  }
+}
 const playerGun = new THREE.Group();          // pose de visée (enregistrée)
 const gunModel = makeGun(0x67e8f9);           // modèle qui encaisse le recul (visuel seulement)
 playerGun.add(gunModel);
@@ -2520,6 +2555,7 @@ const guns = {
   R: { root: playerGun, model: gunModel, laser, dot: aimDot, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'right', held: false, autoT: 0 },
   L: { root: playerGunL, model: gunModelL, laser: laserL, dot: aimDotL, ammo: MAG, reloadT: 0, recoil: 0, queued: false, hand: 'left', held: false, autoT: 0 },
 };
+applyPaint();
 const _lo = new V3(), _ld = new V3(), _lq = new THREE.Quaternion();
 // grenade tenue en main gauche (VR)
 const heldFlash = holo(new THREE.SphereGeometry(0.045, 8, 6), 0xffffff, 0.4);
@@ -3678,24 +3714,31 @@ function drawPanel() {
     g.fillStyle = '#ffe14d'; g.font = 'bold 40px system-ui'; g.textAlign = 'right'; g.fillText(`${SAVE.money} €`, W - 36, 70); g.textAlign = 'left';
     g.fillStyle = '#8fb3c4'; g.font = '22px system-ui';
     g.fillText('Cassez les caissettes dorées et réussissez les missions pour gagner de l’argent.', 36, 106, W - 72);
-    let y = 124;
-    const row = (label, desc, state, action, price) => {
+    // onglets
+    const tabs = [['armes', 'Armes'], ['peintures', 'Peintures'], ['equip', 'Équipement'], ['tenues', 'Tenues']], tw = (W - 48 - 30) / 4;
+    tabs.forEach(([id, lab], i) => btn(24 + i * (tw + 10), 122, tw, 50, lab, `tab:${id}`, { on: shopTab === id, font: 'bold 24px system-ui' }));
+    let y = 190;
+    const row = (label, desc, state, action, price, swatch) => {
       g.fillStyle = state === 'on' ? 'rgba(74,222,128,0.10)' : 'rgba(255,255,255,0.03)';
-      g.beginPath(); g.roundRect(24, y, W - 48, 58, 12); g.fill();
-      g.fillStyle = '#e6f7ff'; g.font = 'bold 25px system-ui'; g.fillText(label, 40, y + 26, 470);
-      g.fillStyle = '#8fb3c4'; g.font = '19px system-ui'; g.fillText(desc, 40, y + 49, 470);
+      g.beginPath(); g.roundRect(24, y, W - 48, 60, 12); g.fill();
+      let tx = 40;
+      if (swatch) {
+        swatch.forEach((c, k) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.beginPath(); g.roundRect(40 + k * 22, y + 14, 30, 32, 8); g.fill(); });
+        g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.stroke();
+        tx = 40 + swatch.length * 22 + 26;
+      }
+      g.fillStyle = '#e6f7ff'; g.font = 'bold 25px system-ui'; g.fillText(label, tx, y + 27, 470 - tx + 40);
+      g.fillStyle = '#8fb3c4'; g.font = '19px system-ui'; g.fillText(desc, tx, y + 50, 470 - tx + 40);
       const txt = state === 'on' ? '● Équipé' : state === 'own' ? 'Équiper' : `Acheter ${price} €`;
       const can = state !== 'buy' || SAVE.money >= price;
-      btn(W - 270, y + 7, 222, 44, txt, action, { stroke: state === 'on' ? '#4ade80' : can ? '#ffe14d' : '#64748b', color: can ? '#fff8d8' : '#64748b', on: state === 'on', font: 'bold 22px system-ui' });
-      y += 64;
+      btn(W - 270, y + 8, 222, 44, txt, action, { stroke: state === 'on' ? '#4ade80' : can ? '#ffe14d' : '#64748b', color: can ? '#fff8d8' : '#64748b', on: state === 'on', font: 'bold 22px system-ui' });
+      y += 66;
     };
-    const head = (t) => { g.fillStyle = '#67e8f9'; g.font = 'bold 26px system-ui'; g.fillText(t, 36, y + 30); y += 42; };
-    head('ARMES (l’agent que vous jouez)');
-    for (const [id, w] of Object.entries(WEAPONS)) row(w.name, w.desc, SAVE.weapon === id ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:w:${id}`, w.price);
-    head('ÉQUIPEMENT');
-    for (const [id, it] of Object.entries(GEAR)) row(it.name, it.desc, SAVE.gear[id] ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:g:${id}`, it.price);
-    head('TENUES (toute l’équipe)');
-    for (const [id, o] of Object.entries(OUTFITS)) row(o.name, o.c ? 'couleurs de la veste et du pantalon' : 'la tenue d’origine', SAVE.outfit === id ? 'on' : SAVE.owned.includes(id) ? 'own' : 'buy', `buy:o:${id}`, o.price);
+    const own = (id) => SAVE.owned.includes(id);
+    if (shopTab === 'armes') for (const [id, w] of Object.entries(WEAPONS)) row(w.name, w.desc, SAVE.weapon === id ? 'on' : own(id) ? 'own' : 'buy', `buy:w:${id}`, w.price, w.color ? [w.color] : null);
+    if (shopTab === 'peintures') for (const [id, p] of Object.entries(PAINTS)) row(p.name, 'couleur des pistolets que vous tenez', SAVE.paint === id ? 'on' : own('p:' + id) || !p.price ? 'own' : 'buy', `buy:p:${id}`, p.price, [p.c]);
+    if (shopTab === 'equip') for (const [id, it] of Object.entries(GEAR)) row(it.name, it.desc, SAVE.gear[id] ? 'on' : own(id) ? 'own' : 'buy', `buy:g:${id}`, it.price);
+    if (shopTab === 'tenues') for (const [id, o] of Object.entries(OUTFITS)) row(o.name, o.c ? 'veste et pantalon de toute l’équipe' : 'la tenue d’origine', SAVE.outfit === id ? 'on' : own(id) ? 'own' : 'buy', `buy:o:${id}`, o.price, o.c || [0x0e1014, 0x1a3c3a]);
     btn(24, panelCanvas.height - 84, W - 48, 64, '← Retour au plan', 'back', { stroke: '#94a3b8', font: 'bold 28px system-ui' });
     panelTex.needsUpdate = true;
     return;
@@ -3738,17 +3781,19 @@ function drawPanel() {
   btn(24, y, W - 48, 96, playAs === 3 ? '▶ LANCER (en observateur)' : `▶ LANCER — vous jouez ${AGENTS[playAs].name}`, 'launch', { fill: 'rgba(74,222,128,0.18)', stroke: '#4ade80', color: '#eafff0', font: 'bold 36px system-ui' });
   panelTex.needsUpdate = true;
 }
-let panelPage = 'plan';
+let panelPage = 'plan', shopTab = 'armes';
 function shopBuy(kind, id) {
-  const item = kind === 'w' ? WEAPONS[id] : kind === 'g' ? GEAR[id] : OUTFITS[id];
+  const item = kind === 'w' ? WEAPONS[id] : kind === 'g' ? GEAR[id] : kind === 'p' ? PAINTS[id] : OUTFITS[id];
   if (!item) return;
-  const bought = !SAVE.owned.includes(id);
+  const key = kind === 'p' ? 'p:' + id : id;
+  const bought = !SAVE.owned.includes(key);
   if (bought) {
     if (SAVE.money < item.price) { sfx.fail(); return; }
-    SAVE.money -= item.price; SAVE.owned.push(id); sfx.win();
+    SAVE.money -= item.price; SAVE.owned.push(key); sfx.win();
   } else sfx.clip();
   if (kind === 'w') SAVE.weapon = id;
   else if (kind === 'g') SAVE.gear[id] = bought ? true : !SAVE.gear[id];
+  else if (kind === 'p') { SAVE.paint = id; applyPaint(); }
   else { SAVE.outfit = id; applyOutfit(); }
   saveGame();
 }
@@ -3761,6 +3806,7 @@ function panelAction(action) {
   else if (k === 'launch') act('launch');
   else if (k === 'level') loadLevel(+v);
   else if (k === 'shop') panelPage = 'shop';
+  else if (k === 'tab') shopTab = v;
   else if (k === 'back') panelPage = 'plan';
   else if (k === 'buy') shopBuy(v, action.split(':')[2]);
   panelDirty = true;
