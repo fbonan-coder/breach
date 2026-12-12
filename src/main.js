@@ -960,7 +960,7 @@ scene.add(farGrid);
 // Tout ce qui dépend du niveau (sol, murs, portes, ennemis) vit dans levelGroup et est reconstruit à chaque niveau.
 const levelGroup = new THREE.Group();
 scene.add(levelGroup);
-let wallMeshes = [], wallBoxes = [], doors = [], enemies = [], props = [], scan = null, floorRefs = null;
+let wallPieces = [], wallsDirty = false, wallMeshes = [], wallBoxes = [], doors = [], enemies = [], props = [], scan = null, floorRefs = null;
 // ---- mobilier destructible : chaque meuble = une boîte de collision invisible (balles, vue, déplacements)
 // qui porte le modèle low poly ; il casse après quelques balles
 const FURN_MAT = {};
@@ -1050,14 +1050,8 @@ function buildLevelGeometry() {
   scan.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.4, D + 0.4)), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.5 })));
   levelGroup.add(inner, grid, scan);
   floorRefs = { inner, grid };
-  wallMeshes = []; wallBoxes = [];
-  for (const [wx, wz, sx, sz, h] of L.walls) {
-    const m = holo(new THREE.BoxGeometry(sx, h, sz), h < 2 ? 0x7dd3fc : CYAN, h < 2 ? 0.1 : 0.06);
-    m.position.set(wx, h / 2, wz);
-    levelGroup.add(m);
-    wallMeshes.push(m);
-    wallBoxes.push({ minX: wx - sx / 2, maxX: wx + sx / 2, minZ: wz - sz / 2, maxZ: wz + sz / 2 });
-  }
+  wallPieces = []; wallMeshes = []; wallBoxes = [];
+  buildWalls();
   doors = L.doors.map((d) => {
     const pivot = new THREE.Group();
     const mesh = holo(new THREE.BoxGeometry(d.along === 'x' ? 1 : 0.08, 2.1, d.along === 'x' ? 0.08 : 1), d.locked ? 0xef4444 : 0xfb923c, d.locked ? 0.2 : 0.14);
@@ -1213,6 +1207,80 @@ function setSolid(mesh, solid, solidColor) {
   m.transparent = !solid; m.depthWrite = solid;
   m.color.setHex(solid ? solidColor : m.userData.holoColor);
   m.needsUpdate = true;
+}
+// ---- murs destructibles : chaque mur est un ou plusieurs blocs ; à force d'impacts au même endroit
+// (grille de 50 cm), le bloc est découpé autour d'un trou : on voit et on tire au travers
+const HOLE = 0.5, HOLE_HITS = 5;
+function addWallPiece(cx, cz, sx, sz, y0, y1, low) {
+  const h = y1 - y0;
+  const m = holo(new THREE.BoxGeometry(sx, h, sz), low ? 0x7dd3fc : CYAN, low ? 0.1 : 0.06);
+  m.position.set(cx, y0 + h / 2, cz);
+  levelGroup.add(m);
+  const piece = { cx, cz, sx, sz, y0, y1, low, mesh: m, dmg: new Map(), box: { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 } };
+  m.userData.wall = piece;
+  wallPieces.push(piece); wallMeshes.push(m); wallBoxes.push(piece.box);
+  return piece;
+}
+function buildWalls() {
+  for (const p of wallPieces) { levelGroup.remove(p.mesh); p.mesh.geometry.dispose(); }
+  wallPieces = []; wallMeshes = []; wallBoxes = [];
+  for (const [wx, wz, sx, sz, h] of L.walls) addWallPiece(wx, wz, sx, sz, 0, h, h < 2);
+  wallsDirty = false;
+}
+function removeWallPiece(p) {
+  levelGroup.remove(p.mesh); p.mesh.geometry.dispose();
+  wallPieces.splice(wallPieces.indexOf(p), 1);
+  wallMeshes.splice(wallMeshes.indexOf(p.mesh), 1);
+  wallBoxes.splice(wallBoxes.indexOf(p.box), 1);
+}
+function damageWall(p, at, normal) {
+  const alongX = p.sx >= p.sz, len = alongX ? p.sx : p.sz, thick = alongX ? p.sz : p.sx;
+  if (p.low || thick > 0.4 || len < 0.6 || p.y1 - p.y0 < 0.6) return;       // piliers, comptoirs : indestructibles
+  const a = alongX ? at.x - (p.cx - p.sx / 2) : at.z - (p.cz - p.sz / 2);
+  const ci = Math.floor(a / HOLE), cj = Math.floor((at.y - p.y0) / HOLE), key = ci * 100 + cj;
+  const n = (p.dmg.get(key) || 0) + 1;
+  p.dmg.set(key, n);
+  if (n < HOLE_HITS) return;
+  // découpe : à gauche et à droite du trou sur toute la hauteur, dessous et dessus du trou
+  const a0 = Math.max(0, ci * HOLE), a1 = Math.min(len, a0 + HOLE);
+  const b0 = Math.max(p.y0, p.y0 + cj * HOLE), b1 = Math.min(p.y1, b0 + HOLE);
+  const start = alongX ? p.cx - p.sx / 2 : p.cz - p.sz / 2;
+  const make = (s0, s1, y0, y1) => {
+    if (s1 - s0 < 0.03 || y1 - y0 < 0.03) return;
+    const c = start + (s0 + s1) / 2;
+    const np = alongX ? addWallPiece(c, p.cz, s1 - s0, p.sz, y0, y1, false) : addWallPiece(p.cx, c, p.sx, s1 - s0, y0, y1, false);
+    // les impacts déjà reçus restent sur les morceaux qui les contiennent
+    for (const [k, v] of p.dmg) {
+      const ki = Math.floor(k / 100), kj = k - ki * 100, ka = (ki + 0.5) * HOLE, ky = p.y0 + (kj + 0.5) * HOLE;
+      if (k === key || ka < s0 || ka > s1 || ky < y0 || ky > y1) continue;
+      const nk = Math.floor((ka - s0) / HOLE) * 100 + Math.floor((ky - y0) / HOLE);
+      np.dmg.set(nk, v);
+    }
+  };
+  removeWallPiece(p);
+  make(0, a0, p.y0, p.y1); make(a1, len, p.y0, p.y1); make(a0, a1, p.y0, b0); make(a0, a1, b1, p.y1);
+  wallsDirty = true;
+  applyLook();
+  // gravats
+  const c = new V3(alongX ? start + (a0 + a1) / 2 : p.cx, (b0 + b1) / 2, alongX ? p.cz : start + (a0 + a1) / 2);
+  PFX.wood(c, normal.clone().negate(), 22, [0x0b2433, 0x123a4f, 0x8f949b, 0xcfcbc4], 0xcfcbc4, 0.25);
+  PFX.wallHit(c, normal); PFX.wallHit(c, normal.clone().negate());
+  comicPop(c, '#bdf4ff', 'CRAC !');
+  sfx.crash(c);
+}
+// portes : après assez de balles, le battant vole en éclats (même verrouillée)
+const DOOR_HITS = 8;
+function damageDoor(d, at, dir) {
+  if (d.blown) return;
+  d.hits = (d.hits || 0) + 1;
+  PFX.wood(at, dir.clone().negate(), 5, [0x6b4426, 0x8a5a36, 0x3a2412], 0xc9a77c, 0.1);
+  if (d.hits < DOOR_HITS) return;
+  d.blown = true; d.open = true; d.locked = false; d.pivot.visible = false;
+  if (d.lockMesh) d.lockMesh.visible = false;
+  const c = new V3(d.x, 1.0, d.z);
+  PFX.wood(c, dir, 55, [0x6b4426, 0x8a5a36, 0x3a2412, 0x2a1406], 0xc9a77c, 0.5);
+  comicPop(new V3(d.x, 1.6, d.z), '#ffe14d', 'CRAC !');
+  sfx.crash(c);
 }
 function applyLook() {
   for (const w of wallMeshes) setSolid(w, !xray, 0x031520);
@@ -2526,9 +2594,10 @@ function resetWorld(seed) {
   const rng = mulberry32(seed);
   for (const d of doors) {
     d.open = false; d.pivot.rotation.y = 0; dim(d.mesh, 1);
-    d.locked = d.lockedInit; d.blown = false; d.pivot.visible = true;
+    d.locked = d.lockedInit; d.blown = false; d.pivot.visible = true; d.hits = 0;
     if (d.lockMesh) d.lockMesh.visible = true;
   }
+  if (wallsDirty) buildWalls();
   for (const m of mines) { m.alive = true; m.g.visible = true; }
   for (const c of charges) c.mesh.parent && c.mesh.parent.remove(c.mesh);
   charges = []; chargeQueued = null; freeQueued = false;
@@ -3092,7 +3161,8 @@ function updateBullets() {
     _bd.copy(b.v).normalize();
     let best = len, hit = null, normal = null, hitDoor = null;
     const wh = wallHit(b.p, _bd, len);
-    if (wh) { best = wh.distance; hit = wh.object.userData.prop || 'wall'; hitDoor = wh.object.userData.door || null; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
+    let hitWall = null;
+    if (wh) { best = wh.distance; hit = wh.object.userData.prop || 'wall'; hitDoor = wh.object.userData.door || null; hitWall = wh.object.userData.wall || null; normal = wh.face.normal.clone().transformDirection(wh.object.matrixWorld); }
     if (b.team === 'agent') {
       for (const m of mines) { if (!m.alive) continue; const t = raySphere(b.p, _bd, m.x, 0.04, m.z, 0.16); if (t < best) { best = t; hit = m; } }
       for (const e of liveEnemies()) { const t = rayEnemy(b.p, _bd, e); if (t < best) { best = t; hit = e; } }
@@ -3130,6 +3200,8 @@ function updateBullets() {
       PFX.wallHit(at, normal, b.team === 'enemy');
       if (Math.random() < 0.6) sfx.ping(at); else sfx.thwack(at);
       if (b.team === 'agent') { if (b.silent) noiseAt(at, 3.5); else alertRoom(at.x, at.z, b.shooter.head.x, b.shooter.head.z); }
+      if (hitWall) damageWall(hitWall, at, normal);
+      else if (hitDoor) damageDoor(hitDoor, at, _bd);
     } else if (hit.mesh && hit.maxHp) {
       starBurst(at, 0xffe08a, 10, 0.3, 0.2, normal);
       PFX.wallHit(at, normal);
@@ -4325,7 +4397,7 @@ window.__breach = {
     return out;
   },
   wristTest() { lastWrist = ''; updateWrist(0.016, true); showToast('Ramenez l’otage à l’EXTRACTION (verte)', false); return [wristCanvas.toDataURL(), toastCanvas.toDataURL()]; },
-  act, hostage, hostages, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get mines() { return mines; }, get props() { return props; },
+  act, hostage, hostages, rig, camera, killLog, get enemies() { return enemies; }, get doors() { return doors; }, get mines() { return mines; }, get walls() { return wallPieces; }, get props() { return props; },
   get state() { return state; }, get tick() { return tick; }, get actors() { return actors; },
   get ammo() { return guns.R.ammo + guns.L.ammo; }, get endInfo() { return endInfo; }, get plans() { return plans; },
   setReact(v) { reactOverride = v; }, wallHitTest(o, d, f) { const h = wallHit(o, d, f); return h ? h.distance : null; }, loadLevel, get level() { return levelIdx; }, get L() { return L; }, panelAction, ff(n) { for (let i = 0; i < n && playing(); i++) simStep(); }, setPlans(p) { plans = p; rebuildPlanVisuals(); }, get lastRun() { return lastRun; }, planSelect, planAdd, planAim, planToggleHold, planToggleFlash, planUndo, planClear,

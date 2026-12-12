@@ -55,6 +55,10 @@ Pendant l'assaut, plus de panneau devant les yeux : une montre au poignet gauche
 
 Cycles de marche et de course générés à partir de la pose de repos (les animations d'origine ne bougeaient que les cuisses) : bassin qui monte, descend, tourne et bascule ; genoux qui amortissent puis plient au passage de la jambe ; pieds qui se déroulent du talon à la pointe ; buste en contre-rotation ; bras qui balancent avec les coudes souples ; respiration et transfert du poids à l'arrêt. Versions « arme en main » (buste stable, légèrement fléchi) pour marcher ou courir en visant. La cadence suit la vitesse réelle (les pieds ne glissent pas) et on passe à la course au-delà de ~2,1 m/s.
 
+## Murs et portes destructibles
+
+Chaque cloison est découpée à la demande : après 5 impacts dans la même case de 50 cm, le mur se perce (gravats, « CRAC ! ») et on voit et tire au travers ; à force, les trous s'agrandissent. Les balles ennemies percent aussi vos abris. Une porte, même verrouillée, vole en éclats après 8 balles. Les piliers et comptoirs restent indestructibles. Tout est remis à neuf à chaque nouvelle partie, et la rediffusion reproduit les mêmes trous.
+
 ## Mobilier destructible
 
 Tables, chaises, bureaux (avec écran), canapés, bibliothèques et plantes dans tous les niveaux. Chaque meuble bloque les balles, la vue et le passage, et casse après quelques balles (chaise 2, table 3, bureau / canapé / bibliothèque 4, plante 1) en éclats à ses couleurs ; un baril qui explose les emporte aussi.
