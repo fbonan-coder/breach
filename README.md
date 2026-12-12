@@ -61,7 +61,7 @@ Cycles de marche et de course générés à partir de la pose de repos (les anim
 
 ## Murs et portes destructibles
 
-Chaque cloison est découpée à la demande : après 2 impacts dans la même case de 30 cm, le mur se perce (pluie de petits gravats, poussière, « CRAC ! ») et on voit et tire au travers ; à force, les trous s'agrandissent. Les balles ennemies percent aussi vos abris. Une porte, même verrouillée, vole en éclats après 8 balles. Les piliers et comptoirs restent indestructibles. Tout est remis à neuf à chaque nouvelle partie, et la rediffusion reproduit les mêmes trous.
+Chaque cloison est découpée à la demande : chaque balle perce un trou de 15 cm (pluie de petits gravats, poussière, « CRAC ! ») et on voit et tire au travers ; à force, les trous s'agrandissent. Les balles ennemies percent aussi vos abris. Une porte, même verrouillée, vole en éclats après 8 balles. Les piliers et comptoirs restent indestructibles. Tout est remis à neuf à chaque nouvelle partie, et la rediffusion reproduit les mêmes trous.
 
 ## Mobilier destructible
 

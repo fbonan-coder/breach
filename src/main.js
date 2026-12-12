@@ -1369,7 +1369,7 @@ function setSolid(mesh, solid, solidColor) {
 }
 // ---- murs destructibles : chaque mur est un ou plusieurs blocs ; à force d'impacts au même endroit
 // (grille de 30 cm), le bloc est découpé autour d'un trou : on voit et on tire au travers
-const HOLE = 0.3, HOLE_HITS = 2;
+const HOLE = 0.15, HOLE_HITS = 1;
 function addWallPiece(cx, cz, sx, sz, y0, y1, low) {
   const h = y1 - y0;
   const m = holo(new THREE.BoxGeometry(sx, h, sz), low ? 0x7dd3fc : CYAN, low ? 0.1 : 0.06);
@@ -1396,7 +1396,7 @@ function damageWall(p, at, normal) {
   const alongX = p.sx >= p.sz, len = alongX ? p.sx : p.sz, thick = alongX ? p.sz : p.sx;
   if (p.low || thick > 0.4 || len < 0.6 || p.y1 - p.y0 < 0.6) return;       // piliers, comptoirs : indestructibles
   const a = alongX ? at.x - (p.cx - p.sx / 2) : at.z - (p.cz - p.sz / 2);
-  const ci = Math.floor(a / HOLE), cj = Math.floor((at.y - p.y0) / HOLE), key = ci * 100 + cj;
+  const ci = Math.floor(a / HOLE), cj = Math.floor((at.y - p.y0) / HOLE), key = ci * 1000 + cj;
   const n = (p.dmg.get(key) || 0) + 1;
   p.dmg.set(key, n);
   if (n < HOLE_HITS) return;
@@ -1410,9 +1410,9 @@ function damageWall(p, at, normal) {
     const np = alongX ? addWallPiece(c, p.cz, s1 - s0, p.sz, y0, y1, false) : addWallPiece(p.cx, c, p.sx, s1 - s0, y0, y1, false);
     // les impacts déjà reçus restent sur les morceaux qui les contiennent
     for (const [k, v] of p.dmg) {
-      const ki = Math.floor(k / 100), kj = k - ki * 100, ka = (ki + 0.5) * HOLE, ky = p.y0 + (kj + 0.5) * HOLE;
+      const ki = Math.floor(k / 1000), kj = k - ki * 1000, ka = (ki + 0.5) * HOLE, ky = p.y0 + (kj + 0.5) * HOLE;
       if (k === key || ka < s0 || ka > s1 || ky < y0 || ky > y1) continue;
-      const nk = Math.floor((ka - s0) / HOLE) * 100 + Math.floor((ky - y0) / HOLE);
+      const nk = Math.floor((ka - s0) / HOLE) * 1000 + Math.floor((ky - y0) / HOLE);
       np.dmg.set(nk, v);
     }
   };
@@ -1424,9 +1424,10 @@ function damageWall(p, at, normal) {
   const c = new V3(alongX ? start + (a0 + a1) / 2 : p.cx, (b0 + b1) / 2, alongX ? p.cz : start + (a0 + a1) / 2);
   PFX.rubble(c, normal, [0x0b2433, 0x123a4f, 0x8f949b, 0xcfcbc4, 0x22d3ee]);
   PFX.wallHit(c, normal); PFX.wallHit(c, normal.clone().negate());
-  comicPop(c, '#bdf4ff', 'CRAC !');
-  sfx.crash(c);
+  const now = performance.now();               // une rafale ne doit pas empiler les « CRAC ! »
+  if (now - lastCrack > 600) { comicPop(c, '#bdf4ff', 'CRAC !'); sfx.crash(c); lastCrack = now; }
 }
+let lastCrack = -1e9;
 // portes : après assez de balles, le battant vole en éclats (même verrouillée)
 const DOOR_HITS = 8;
 function damageDoor(d, at, dir) {

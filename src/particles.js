@@ -320,13 +320,13 @@ export function createParticles(scene, renderer) {
 
     // gravats d'un mur percé : beaucoup de petits morceaux, projetés des deux côtés, et de la poussière
     rubble(p, n, cols) {
-      for (let i = 0; i < 34; i++) {
+      for (let i = 0; i < 20; i++) {
         const side = i % 3 === 0 ? 1 : -1;            // surtout vers l'arrière du mur (sens de la balle)
         rdir(_v, n, 0.9).multiplyScalar(side * rnd(1.2, 4.5)); _v.y += rnd(0, 1.8);
-        const sz = rnd(0.015, 0.06);
-        debris(i % 2 ? chips : cubes, _p.set(p.x + rnd(-0.12, 0.12), p.y + rnd(-0.12, 0.12), p.z + rnd(-0.12, 0.12)), cols[i % cols.length], [sz, sz * rnd(0.5, 1.2), sz * rnd(0.6, 1.1)], _v, rnd(2.5, 4.5));
+        const sz = rnd(0.01, 0.04);
+        debris(i % 2 ? chips : cubes, _p.set(p.x + rnd(-0.06, 0.06), p.y + rnd(-0.06, 0.06), p.z + rnd(-0.06, 0.06)), cols[i % cols.length], [sz, sz * rnd(0.5, 1.2), sz * rnd(0.6, 1.1)], _v, rnd(2.5, 4.5));
       }
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 9; i++) {
         rdir(_v, n, 1.2).multiplyScalar(rnd(0.3, 1.4) * (i % 2 ? 1 : -1));
         emit(smoke, _p.copy(p), _v, { T: rnd(2.5, 5), s0: 0.06, s1: rnd(0.45, 0.8), a: 0.45, c0: C(0xd8d4cc), c1: C(0x9aa0a8), drag: 2.4, grav: 0.05 });
       }
