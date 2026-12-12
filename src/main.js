@@ -1032,7 +1032,7 @@ const LEVELS = [
   {
     name: 'Niveau 18 · L’ambassade', short: 'Trois agents : onze pièces, deux otages, alarme et assaut final',
     agents: 3, react: 0.55, surprise: 0.85, exec: 8,
-    nHostages: 2,
+    nHostages: 2, safeHostages: true,           // les ennemis ne peuvent ni exécuter ni abattre les otages
     bounds: [-14, 14, -12, 12],
     exit: { x: 0, z: 13.8, r: 1.4 },
     rooms: [
@@ -3439,7 +3439,7 @@ function updateBullets() {
       for (const e of liveEnemies()) { const t = rayEnemy(b.p, _bd, e); if (t < best) { best = t; hit = e; } }
       for (const h of HS()) if (h.alive && !h.safe) { const t = rayHostage(b.p, _bd, h); if (t < best) { best = t; hit = h; } }
     } else {
-      for (const h of HS()) if (h.alive && h.freed && !h.safe) { const t = rayHostage(b.p, _bd, h); if (t < best) { best = t; hit = h; } }
+      if (!L.safeHostages) for (const h of HS()) if (h.alive && h.freed && !h.safe) { const t = rayHostage(b.p, _bd, h); if (t < best) { best = t; hit = h; } }
       for (const a of actors) {
         if (!a.alive) continue;
         const t = Math.min(raySphere(b.p, _bd, a.head.x, a.head.y, a.head.z, 0.16), raySphere(b.p, _bd, a.head.x, a.head.y - 0.45, a.head.z, 0.24));
@@ -3778,7 +3778,7 @@ function updateEnemies() {
     _eye.set(e.x, 1.68, e.z);
     const fwdX = -Math.sin(e.yaw), fwdZ = -Math.cos(e.yaw);
     let best = null, bestD = Infinity;
-    const cands = firstFreeTick !== null ? actors.concat(HS().filter((h) => h.freed && h.alive && !h.safe)) : actors;
+    const cands = firstFreeTick !== null && !L.safeHostages ? actors.concat(HS().filter((h) => h.freed && h.alive && !h.safe)) : actors;
     for (const a of cands) {
       if (!a.alive) continue;
       const dx = a.head.x - e.x, dz = a.head.z - e.z;
@@ -3907,7 +3907,7 @@ function simStep() {
   if (!playing()) return;
   for (const h of HS()) {
     const guard = h.guard;
-    if (!guard || !playing()) continue;
+    if (!guard || !playing() || L.safeHostages) continue;
     if (guard.alertTick !== null && guard.alive && guard.stun <= 0 && h.alive && !h.freed && (tick - guard.alertTick) * DT >= L.exec) {
       tracer(new V3(guard.x, 1.3, guard.z), new V3(h.pos.x, 0.9, h.pos.z), 0xff3b3b);
       sfx.enemyShot(new V3(guard.x, 1.4, guard.z));
@@ -4326,7 +4326,7 @@ function hostageDanger() {
   let best = null, left = Infinity;
   for (const h of HS()) {
     const g = h.guard;
-    if (!g || g.alertTick === null || !g.alive || !h.alive || h.freed) continue;
+    if (L.safeHostages || !g || g.alertTick === null || !g.alive || !h.alive || h.freed) continue;
     const l = L.exec - (tick - g.alertTick) * DT;
     if (l < left) { left = l; best = g; }
   }

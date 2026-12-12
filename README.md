@@ -43,7 +43,7 @@ Une fois libéré, l'otage suit celui qui l'a libéré, à un mètre derrière l
 
 16 : la banque (deux agents, deux otages parmi six cachettes, coffre-fort et sécurité verrouillés, exfiltration sous alarme, 5 arrivants). 17 : la prison (trois agents, huit cellules et pièces dont six verrouillées, deux otages, coursive mitraillée par 6 arrivants des deux bouts puis par la sortie). Ennemis plus vifs et gardes plus pressés (9 s puis 8 s).
 
-18 : l’ambassade, le plus long et le plus dur. Trois agents, douze zones sur deux galeries (quatre pièces au nord, salle de bal, atrium et cuisine au centre, salon, hall et sécurité au sud), sept portes verrouillées, sept mines, 19 gardes fixes, deux rondes, deux otages parmi sept cachettes. Après la libération, l’alarme fait entrer 8 arrivants par les trois accès, en trois vagues. Ennemis les plus vifs du jeu (réaction 0,55 s).
+18 : l’ambassade, le plus long et le plus dur. Trois agents, douze zones sur deux galeries (quatre pièces au nord, salle de bal, atrium et cuisine au centre, salon, hall et sécurité au sud), sept portes verrouillées, sept mines, 19 gardes fixes, deux rondes, deux otages parmi sept cachettes. Après la libération, l’alarme fait entrer 8 arrivants par les trois accès, en trois vagues. Ennemis les plus vifs du jeu (réaction 0,55 s). En revanche, ici les ennemis ne peuvent pas tuer les otages : pas d’exécution, et leurs balles ne les touchent pas pendant l’exfiltration. Seuls vos propres tirs, les mines et les barils restent dangereux pour eux.
 
 ## Alarme (niveaux 8 à 13)
 
